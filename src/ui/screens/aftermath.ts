@@ -1,5 +1,6 @@
 import { BATTLE_SIDES } from '../../content/campaign/sides';
-import { AGES } from '../../content/campaign/battles';
+import { AGES, BATTLE_BY_ID } from '../../content/campaign/battles';
+import { RT } from '../../rt/config';
 import type { CampaignBattle } from '../../content/campaign/types';
 import { ERA_UNIT_BY_ID } from '../../content/eraUnits';
 import { GENERAL_BY_ID } from '../../content/generals';
@@ -37,7 +38,7 @@ export interface AftermathInput {
   retry: () => void;
 }
 
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = () => (document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches);
 const later = (root: HTMLElement, ms: number, f: () => void) =>
   window.setTimeout(() => {
     if (root.isConnected) f();
@@ -74,6 +75,29 @@ function chronicle(i: AftermathInput): [string, string] {
   return [first, second];
 }
 
+/**
+ * Why each star was earned or missed, from the outcome and the battle's own rules (the
+ * same ones the result used): what happened, against what was needed.
+ */
+function starReasons(i: AftermathInput): [string, string, string] {
+  const o = i.o;
+  const b = i.b;
+  const lost = Math.round(o.lostFraction * 100);
+  const one = o.won ? 'Won' : i.reason === 'conceded' ? 'You withdrew' : i.reason === 'generalFell' ? 'Your general fell' : i.reason === 'turnLimit' ? 'Undecided at nightfall' : 'Your army broke';
+  const two = !o.won ? 'Needs a win' : lost < 30 ? `Lost ${lost}%` : `Lost ${lost}%, needed under 30%`;
+  const c = b.bonus;
+  let three: string;
+  if (!o.won) three = 'Needs a win';
+  else if (c.kind === 'winByTurn') {
+    const limit = c.turn * RT.clockTurnSeconds;
+    three = o.bonusMet ? `Won at ${clock(i.seconds)}` : `Won at ${clock(i.seconds)}, needed by ${clock(limit)}`;
+  } else if (c.kind === 'generalAlive') three = o.bonusMet ? 'Your general lived' : 'Your general fell';
+  else if (c.kind === 'noUnitLost') three = o.bonusMet ? 'No unit lost' : 'A unit routed or fell';
+  else three = o.bonusMet ? 'Their general fell' : 'Their general got away';
+  if (o.won && lost >= 30 && o.bonusMet) three += ' (also needs ★★)';
+  return [one, two, three];
+}
+
 // ---------- 1. Victory ----------
 
 function heroStep(app: AppApi, i: AftermathInput, next: () => void): HTMLElement {
@@ -85,7 +109,7 @@ function heroStep(app: AppApi, i: AftermathInput, next: () => void): HTMLElement
     'div',
     { class: 'am-stars', 'aria-label': `${i.o.stars} of 3 stars` },
     ...[0, 1, 2].map((k) =>
-      el('div', { class: 'am-star', title: goals[k]! }, el('span', { class: 'ico' }, '★'), el('small', {}, goals[k]!)),
+      el('div', { class: 'am-star', title: goals[k]! }, el('span', { class: 'ico' }, '★'), el('small', {}, goals[k]!), el('em', { class: 'why' }, starReasons(i)[k]!)),
     ),
   );
   const actions = el(
@@ -289,6 +313,9 @@ function rewardCards(app: AppApi, i: AftermathInput): Reward[] {
     });
   }
   if (g && i.o.generalLost) out.push({ el: tile('rest', '✚', 'Resting', `${g.name} sits out the next battle`) });
+  // What this result opened on the campaign: the next battles.
+  const opened = i.unlocks.battles.map((id) => BATTLE_BY_ID[id]?.name).filter(Boolean) as string[];
+  if (opened.length) out.push({ el: tile('next', '⚔', opened.length === 1 ? opened[0]! : `${opened.length} battles`, opened.length === 1 ? 'Battle opened' : `Opened: ${opened.join(', ')}`) });
   return out;
 }
 
@@ -355,7 +382,7 @@ function rewardsStep(app: AppApi, i: AftermathInput): HTMLElement {
 
 /** The aftermath screen: one host that swaps the three steps. */
 export function aftermathScreen(app: AppApi, i: AftermathInput): HTMLElement {
-  const host = el('div', { class: 'screen aftermath' });
+  const host = el('div', { class: 'screen aftermath', 'data-age': String(i.b.age) });
   const go = (n: 1 | 2 | 3) => {
     sound.whoosh();
     const page = n === 1 ? heroStep(app, i, () => go(2)) : n === 2 ? statsStep(i, () => go(3)) : rewardsStep(app, i);

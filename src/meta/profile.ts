@@ -48,6 +48,15 @@ export interface Profile {
   packsBought: Record<string, number>;
   /** Ages whose guaranteed Legendary troop was granted (GAME_DESIGN 8). */
   legendaryGranted: number[];
+  /** Saved armies (BattleQuest 3D, Wave C). Older saves have none: the loader fills []. */
+  presets: ArmyPreset[];
+}
+
+/** A saved army: troop types (levels come from the collection at load) and a general. */
+export interface ArmyPreset {
+  name: string;
+  units: string[];
+  general?: string;
 }
 
 /** Economy constants (GAME_DESIGN 5 and 8). */
@@ -90,6 +99,7 @@ export function newProfile(seed = 12345): Profile {
     lastArmy: {},
     packsBought: {},
     legendaryGranted: [],
+    presets: [],
   };
   const age0 = AGES[0]!;
   for (const id of age0.starterUnits) p.units[id] = { level: 1, cards: 0 };

@@ -1,3 +1,4 @@
+import { RT } from '../../rt/config';
 import { ERA_UNIT_BY_ID, eraUnitType, type EraUnitDef } from '../../content/eraUnits';
 import type { GeneralEntry } from '../../content/generals';
 import { ARCHETYPES } from '../../content/units';
@@ -179,7 +180,7 @@ export function generalDetails(g: GeneralEntry, rank: number): HTMLElement {
         'p',
         { class: rank < s.unlockRank ? 'locked-skill' : '' },
         el('b', {}, `${s.name}: `),
-        `${s.description} Every ${Math.round(scaled(s.cooldown, rank))} turns.`,
+        `${s.description} Every ${Math.round(scaled(s.cooldown, rank) * RT.skillTurnSeconds)} s.`,
         rank < s.unlockRank ? ` Unlocks at rank ${s.unlockRank}.` : '',
       ),
     ),

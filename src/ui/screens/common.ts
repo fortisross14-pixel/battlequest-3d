@@ -26,6 +26,8 @@ export interface AppApi {
   /** The opening story (BattleQuest 3D). */
   story(): void;
   reset(): void;
+  /** Settings (sound, motion, story, reset). */
+  settings(): void;
 }
 
 export const RARITY_LABEL: Record<Rarity, string> = {

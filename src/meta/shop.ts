@@ -1,7 +1,7 @@
 import { ladder, type EraUnitDef } from '../content/eraUnits';
 import { GENERALS, generalPackAge, isGeneric, type GeneralEntry } from '../content/generals';
 import type { Rarity } from '../core/generals';
-import { drawPackTroop, giveTroop, pickWeighted, RARITY_RANK, type TroopCard } from './cards';
+import { CARDS, drawPackTroop, giveTroop, pickWeighted, RARITY_RANK, troopPool, type TroopCard } from './cards';
 import { packPrice, type PackKind } from './prices';
 import { addGeneral, type Profile } from './profile';
 
@@ -116,4 +116,29 @@ export function buyDaily(p: Profile, day: string): PackCard | null {
   p.coins -= offer.price;
   p.dailyBought = day;
   return giveTroop(p, offer.unit.id, offer.copies);
+}
+
+/**
+ * The real odds of each rarity for one card of an age's Recruit Pack (Wave C: shown in the
+ * shop): the same weights and pool the draw uses, so what the shop says is what you get.
+ */
+export function packOdds(age: number, minRarity: Rarity = 'common'): { rarity: Rarity; chance: number }[] {
+  const pool = troopPool(age, minRarity);
+  const w = (r: string) => CARDS.packWeight[r] ?? 1;
+  const total = pool.reduce((t, u) => t + w(u.rarity), 0) || 1;
+  const by = new Map<Rarity, number>();
+  for (const u of pool) by.set(u.rarity, (by.get(u.rarity) ?? 0) + w(u.rarity));
+  return [...by]
+    .sort((a, b) => RARITY_RANK[a[0]] - RARITY_RANK[b[0]])
+    .map(([rarity, v]) => ({ rarity, chance: v / total }));
+}
+
+/** General Pack odds by rarity (named generals of the age). */
+export function generalOdds(age: number): { rarity: Rarity; chance: number }[] {
+  const pool = generalPool(age);
+  const w = (r: Rarity) => Math.max(1, SHOP.generalRarityWeight[r]);
+  const total = pool.reduce((t, g) => t + w(g.rarity), 0) || 1;
+  const by = new Map<Rarity, number>();
+  for (const g of pool) by.set(g.rarity, (by.get(g.rarity) ?? 0) + w(g.rarity));
+  return [...by].sort((a, b) => RARITY_RANK[a[0]] - RARITY_RANK[b[0]]).map(([rarity, v]) => ({ rarity, chance: v / total }));
 }

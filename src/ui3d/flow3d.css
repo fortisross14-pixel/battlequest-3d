@@ -1647,3 +1647,14 @@ button.ucard:active:not(.blocked) {
     animation-delay: 0s !important;
   }
 }
+.am-star .why {
+  font-style: normal;
+  font-size: 11px;
+  color: rgba(246, 238, 219, 0.55);
+}
+.am-star.got .why {
+  color: #f0cc6a;
+}
+.am-reward.next .ico {
+  color: var(--gold-2);
+}

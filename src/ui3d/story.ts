@@ -38,7 +38,7 @@ const PAGES: Page[] = [
 const LINE_GAP = 1100;
 
 export function showStory(onDone: () => void): void {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = (document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches);
   const root = el('div', { class: 'story' });
   const stage = el('div', { class: 'story-stage' });
   const text = el('div', { class: 'story-text' });

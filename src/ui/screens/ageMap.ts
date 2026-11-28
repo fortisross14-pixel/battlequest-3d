@@ -8,7 +8,7 @@ import { attachGestures } from '../input';
 import { shell, type AppApi } from './common';
 import { emblemSvg } from './emblems';
 
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () => (document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches);
 const EASE_OUT = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
 const EASE_BACK = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 /** Running entry animations, finished at once when the player taps or switches campaign. */
@@ -137,6 +137,7 @@ export function ageMapScreen(app: AppApi, ageId: number, unlocks?: Unlocks): HTM
   const blurb = el('p', { class: 'campaign-blurb' });
   const screen = shell(app, title, () => app.back(), chips, blurb, viewport, toast);
   screen.querySelector('.screen-body')?.classList.add('map-body');
+  screen.dataset.age = String(ageId);
   // The age emblem in the header.
   const emblem = el('span', { class: 'head-emblem', 'aria-hidden': 'true' });
   emblem.innerHTML = emblemSvg(age.emblem);

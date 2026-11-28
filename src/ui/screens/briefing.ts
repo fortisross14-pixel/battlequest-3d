@@ -14,6 +14,52 @@ import { generalArt, troopArt } from '../art';
 import { turnsToClock } from '../clockText';
 import { button, shell, type AppApi } from './common';
 import { emptyCard, generalByName, generalCard, unitCard } from './ucard';
+import { applyPreset, deletePreset, MAX_PRESETS, savePreset } from '../../meta/presets';
+import { icon } from '../../ui3d/icons3d';
+import { ARCHETYPES } from '../../content/units';
+
+/** Roles in the army at a glance, and one tip from the enemy's make-up (skippable). */
+function compositionTray(army: ArmyChoice, b: CampaignBattle): HTMLElement {
+  const role = (type: string) => ERA_UNIT_BY_ID[type]?.archetype;
+  const counts = new Map<string, number>();
+  for (const u of army.units) {
+    const r = role(u.type);
+    if (r) counts.set(r, (counts.get(r) ?? 0) + 1);
+  }
+  const mine = [...counts].map(([r, n]) => `${n} ${ARCHETYPES[r as keyof typeof ARCHETYPES].name.toLowerCase()}`).join(' · ');
+  const enemy = b.enemy.map((e) => role(e.type) ?? '');
+  const has = (rs: string[], list: (string | undefined)[]) => list.some((r) => r && rs.includes(r));
+  const horse = ['lightCavalry', 'heavyCavalry', 'chariots', 'warElephants'];
+  const antiHorse = ['spearmen', 'pikemen'];
+  const shooters = ['archers', 'crossbowmen', 'skirmishers', 'arquebusiers', 'lineInfantry'];
+  const myRoles = army.units.map((u) => role(u.type));
+  let tip = '';
+  if (enemy.filter((r) => horse.includes(r)).length >= 2 && !has(antiHorse, myRoles)) tip = 'They bring a lot of horse: spears or pikes facing them stop a charge.';
+  else if (enemy.filter((r) => antiHorse.includes(r)).length >= 2 && !has(shooters, myRoles)) tip = 'Their spear and pike blocks are slow: archers or guns wear them down; horse should hit their flanks.';
+  else if (enemy.filter((r) => shooters.includes(r)).length >= 2 && !has(horse, myRoles)) tip = 'Many shooters: fast horse can catch them before they do much harm.';
+  const tray = el('div', { class: 'ba-tray' }, el('span', { class: 'mine' }, mine || 'No troops yet'));
+  if (tip && !tipsHidden()) {
+    const hide = el('button', { class: 'ba-tip-hide', type: 'button', 'aria-label': 'Hide tips' }, 'Hide tips');
+    hide.onclick = () => {
+      try {
+        localStorage.setItem('battlequest3d.noTips', '1');
+      } catch {
+        /* storage may be blocked */
+      }
+      tray.querySelector('.tip')?.remove();
+    };
+    tray.append(el('span', { class: 'tip' }, el('b', {}, 'Tip: '), tip, hide));
+  }
+  return tray;
+}
+
+function tipsHidden(): boolean {
+  try {
+    return localStorage.getItem('battlequest3d.noTips') === '1';
+  } catch {
+    return false;
+  }
+}
 
 /**
  * The briefing (BattleQuest 3D, owner 2026-11-28) in two steps:
@@ -350,7 +396,47 @@ function armyStep(app: AppApi, b: CampaignBattle, root: HTMLElement): HTMLElemen
       el('h4', {}, 'General', el('small', {}, fixed ? ' · historical army' : ' · tap to choose')),
       el('div', { class: 'uc-row gens-row' }, ...generals),
       problems.length ? el('p', { class: 'warn' }, problems.map(problemText).join(' ')) : '',
+      fixed ? '' : compositionTray(army, b),
+      fixed ? '' : presetsRow(),
     );
+  };
+  // Saved armies: load one (only what is legal here), or save this one.
+  const presetsRow = (): HTMLElement => {
+    const row = el('div', { class: 'ba-presets' }, el('h4', {}, 'Saved armies'));
+    for (const pr of p.presets) {
+      const chip = button(pr.name, () => {
+        const r = applyPreset(p, b, pr);
+        army.units = r.army.units;
+        army.general = r.army.general;
+        pickedGeneral = true;
+        render();
+        if (r.dropped.length) youCol.append(el('p', { class: 'warn' }, `Left out: ${r.dropped.join('; ')}.`));
+      }, 'chip-btn');
+      const del = el('button', { class: 'ba-preset-del', type: 'button', 'aria-label': `Delete ${pr.name}` });
+      del.innerHTML = icon('trash', 14);
+      del.onclick = () => {
+        deletePreset(p, pr.name);
+        app.save();
+        render();
+      };
+      row.append(el('span', { class: 'ba-preset' }, chip, del));
+    }
+    if (army.units.length) {
+      const save = button('Save this army', () => {
+        const name = window.prompt('Name this army', `Army ${p.presets.length + 1}`)?.trim();
+        if (!name) return;
+        if (!savePreset(p, name.slice(0, 24), army)) {
+          youCol.append(el('p', { class: 'warn' }, `You can keep ${MAX_PRESETS} saved armies: delete one first.`));
+          return;
+        }
+        app.save();
+        render();
+      }, 'btn small');
+      save.prepend(el('span', { class: 'i' }));
+      (save.firstElementChild as HTMLElement).innerHTML = icon('save', 14);
+      row.append(save);
+    }
+    return row;
   };
   render();
   return el(
@@ -366,6 +452,7 @@ export function briefingScreen(app: AppApi, b: CampaignBattle, step: 1 | 2 = 1):
   const body = el('div', { class: 'bf-body' });
   const screen = shell(app, b.name, () => app.back(), tabs, body);
   screen.classList.add('briefing-screen');
+  screen.dataset.age = String(b.age);
   const tab = (n: 1 | 2, label: string) => {
     const t = button('', () => show(n), 'bf-tab');
     t.append(el('span', { class: 'n' }, String(n)), el('span', {}, label));

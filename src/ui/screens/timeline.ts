@@ -45,6 +45,7 @@ export function timelineScreen(app: AppApi): HTMLElement {
       'button',
       {
         class: `age-node ${open ? 'open' : 'locked'} ${preparing ? 'preparing' : ''}`,
+        'data-age': String(age.id),
         type: 'button',
         style: `left:${x}px`,
         'aria-label': `${age.name}, ${age.years}${open ? `, ${prog.won} of ${prog.total} battles, ${prog.stars} of ${prog.maxStars} stars` : `, locked: ${requirement}`}`,

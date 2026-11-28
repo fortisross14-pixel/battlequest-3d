@@ -24,6 +24,7 @@ import { RT_TUTORIALS } from '../rt/tutorials';
 import type { RtState } from '../rt/types';
 import { BattleScreen, type BattleExtras, type BattleScreenOpts } from '../ui3d/battleScreen';
 import { aftermathScreen } from './screens/aftermath';
+import { applyMotionPref, settingsScreen } from './screens/settings';
 import { starGoals } from './screens/briefing';
 import { showStory } from '../ui3d/story';
 import { AGE_BY_ID } from '../content/campaign/ages';
@@ -63,6 +64,7 @@ export class App implements AppApi {
     private view: View3D,
   ) {
     this.profile = store.load() ?? newProfile(randomSeed());
+    applyMotionPref();
     document.body.append(this.screenHost);
   }
 
@@ -131,6 +133,10 @@ export class App implements AppApi {
 
   shop(): void {
     this.go('shop', () => shopScreen(this));
+  }
+
+  settings(): void {
+    this.go('settings', () => settingsScreen(this));
   }
 
   roster(tab: 'troops' | 'generals' = 'troops'): void {

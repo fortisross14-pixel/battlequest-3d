@@ -141,6 +141,45 @@ The extra draw calls come from about two to six more instanced meshes per battle
 
 **Tested vs inspected**: typecheck, lint and build pass, and 1,034 tests pass. Scripted screenshots of the six pilots (before and after) and a soldier lineup, with no console errors. Not measured: frame rate on real tablets.
 
+## Wave C: menus, collection, Armory, debrief (done)
+
+- **Main menu** (`screens/menu.ts`):
+  - a War Room background and a logo lockup;
+  - one large **Continue** panel: the next battle, year and age, who fought, and age progress;
+  - four smaller entries: Campaign, Army (with an upgrade badge), Armory, Quick battle;
+  - story and **Settings** as corner icons.
+- **Settings** (`screens/settings.ts`): sound, **reduce motion** (applies to every screen), replay the story, and **Reset progress**, which only works after typing RESET. Reset is gone from the main menu.
+- **Age themes** (`menus3d.css`):
+  - each age sets its own accents with `data-age`: bronze and sandstone; terracotta and olive; crimson and bronze; iron green; burgundy and steel; navy and brass;
+  - they appear on the age map, the briefing, the aftermath, the timeline cards and the Continue panel;
+  - every age shares the same layout.
+- **Army collection** (`screens/roster.ts`):
+  - search; filters for age, role, rarity, upgrade ready and show locked; sorting (upgrade ready, power, rarity, level, age, name); filters are remembered;
+  - uniform cards with an "Upgrade ready" mark;
+  - a sheet per troop with its live stats and next-level gains (from `eraUnitType`), its abilities and the upgrade;
+  - **Compare** puts two troops side by side and marks the better value;
+  - the Generals tab gets the same search and filters and a sheet with skills in seconds.
+- **Army builder**:
+  - a composition line (roles in your army);
+  - one tip from the enemy's make-up, which can be turned off;
+  - **saved armies**: up to 8, kept in the save (`Profile.presets`; older saves load with none). Loading one keeps only what is legal now and says what was left out (`meta/presets.ts`);
+  - Deploy stays visible at the bottom.
+- **Armory** (`screens/shop.ts`):
+  - every pack shows its **real odds**, computed from the same weights and pool the draw uses (`meta/shop.ts` `packOdds`, `generalOdds`);
+  - unaffordable packs say how many coins are missing;
+  - buying plays the **pack opening** (shake, burst, cards turning over) with **Skip**. The cards are granted and saved before the animation, so skipping or leaving changes nothing;
+  - prices, odds and guarantees are unchanged.
+- **Debrief**: each star says why it was earned or missed ("Lost 34%, needed under 30%", "Won at 5:10, needed by 4:30"), from the result's own rules. The rewards add a card for the battles the result opened.
+- **Art request**: `docs/art/PRESENTATION_ART_REQUEST.md`, with three images (menu hero, six ages, four ceremonies) plus an optional logo, and exact prompts, sizes, grid order, safe areas, file names and uses.
+
+Not done in Wave C:
+- the historical outcome on the debrief (Wave D, with the history sections);
+- a dedicated menu illustration (it comes with the art; until then the portrait montage stays, now dimmed).
+
+**Tested**:
+- typecheck, lint and build pass; 1,035 tests pass, including the one agreed new test (`tests/meta/presets.test.ts`: save, legal load, old saves);
+- a scripted click-through with screenshots, with no console errors: menu, settings, army filters, troop sheet, compare, saved armies, Armory, pack opening and skip, the themed age map, victory with star reasons.
+
 ## Next
 
 - **Wave C**: the rest of the menus, then `docs/art/PRESENTATION_ART_REQUEST.md`:

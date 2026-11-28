@@ -53,6 +53,13 @@ const PATHS = {
   chevronDown: `<path ${S} d="M6 9l6 6 6-6"/>`,
   close: `<path ${S} d="M6 6l12 12M18 6L6 18"/>`,
   swords: `<path ${S} d="M4 4l9 9M20 4l-9 9M7 13l-3 3 4 4 3-3M17 13l3 3-4 4-3-3"/>`,
+  gear: `<circle ${S} cx="12" cy="12" r="3"/><path ${S} d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>`,
+  book: `<path ${S} d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 5v16M8 7h7"/>`,
+  shop: `<path ${S} d="M4 8h16l-1.5 12h-13zM8 8V6a4 4 0 018 0v2"/>`,
+  search: `<circle ${S} cx="10.5" cy="10.5" r="6.5"/><path ${S} d="M15.5 15.5L21 21"/>`,
+  compare: `<path ${S} d="M4 7h12M12 3l4 4-4 4M20 17H8M12 13l-4 4 4 4"/>`,
+  save: `<path ${S} d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7"/>`,
+  trash: `<path ${S} d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>`,
   tired: `<path ${S} d="M12 21a9 9 0 110-18 7 7 0 000 18z"/>`,
 } as const;
 

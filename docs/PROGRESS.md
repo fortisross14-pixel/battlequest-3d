@@ -134,5 +134,5 @@ Milestone checklist. See section 12 of `GAME_DESIGN.md`.
 ## Presentation audit (owner, 2026-11-28)
 - [x] Wave A: battle HUD, minimap and overview, icons, 3D UX spec (`docs/reviews/presentation-immersion-audit.md`)
 - [x] Wave B: battlefield identity (pilot battles, horizon) and era soldiers
-- [ ] Wave C: main menu, settings, age themes, collection, shop, debrief details; then the art request
+- [x] Wave C: main menu, settings, age themes, collection, shop, debrief details; then the art request
 - [ ] Wave D: age ceremony, history sections, Chronicle
