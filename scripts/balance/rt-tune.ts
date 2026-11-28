@@ -3,7 +3,7 @@
  * stand-in's win rate (starter army) to the battle's target, by bisection on fixed seeds.
  * Targets: tutorials 90% / 80%; main battles of an age fall from 80% to 40% in campaign
  * order; optional battles 55%.
- * Enemy power is capped at 2.2; if still too easy, the break points take over.
+ * Enemy power is capped at 2.2 (floor 0.55); past either end the break points take over.
  * Usage: npx tsx scripts/balance/rt-tune.ts [seeds=12] [ids,...] --json out.json
  */
 import { writeFileSync } from 'node:fs';
@@ -61,6 +61,20 @@ for (const id of ids) {
       const w = winRate(b, CAP, seeds, t);
       if (Math.abs(w - target) < Math.abs(best.win - target)) {
         best = { power: CAP, win: w };
+        extra = t;
+      }
+    }
+  }
+  // Still too hard at the floor: the enemy breaks sooner (hold-outs: you hold longer).
+  if (best.win < target - 0.15) {
+    const floor = Math.exp(lo);
+    const tries: RtTuning[] = b.holdOut
+      ? [{ playerBreakpoint: 0.6 }, { playerBreakpoint: 0.7 }, { playerBreakpoint: 0.8 }]
+      : [{ enemyBreakpoint: 0.4 }, { enemyBreakpoint: 0.33 }, { enemyBreakpoint: 0.25 }];
+    for (const t of tries) {
+      const w = winRate(b, Math.min(best.power, floor), seeds, t);
+      if (Math.abs(w - target) < Math.abs(best.win - target)) {
+        best = { power: Math.min(best.power, floor), win: w };
         extra = t;
       }
     }

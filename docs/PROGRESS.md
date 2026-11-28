@@ -118,7 +118,7 @@ Milestone checklist. See section 12 of `GAME_DESIGN.md`.
 - [x] Age 5 history brief; Age 4 brief reviewed
 - [x] Ages 3, 4, 5 playable: 50 battles, 39 troops, 61 generals; age maps; marsh, villages, fieldworks; shield wall; bounce
 - [x] Art prompt for Ages 3–5 (`docs/art/ages-3-5-prompt.md`), slicer ready
-- [ ] Art for Ages 3–5 (owner), then the balance pass for Ages 3–5
+- [x] Art for Ages 3–5 (owner's three sheets, 100 cards) and the balance pass for Ages 3–5 (`docs/balance/2026-11-28-rt-ages-3-5.md`)
 - [x] Command bubble, box select, bigger health bars, balance bar, flank and rear call-outs
 - [x] Menu revamp: headers, entrance motion, tiles, timeline cards, even card grids, shop pack art
 
