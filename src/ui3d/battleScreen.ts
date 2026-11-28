@@ -18,7 +18,8 @@ import type { RtTutorialStep } from '../rt/tutorials';
 import type { P2, RtEvent, RtState, RtUnit } from '../rt/types';
 import type { Biome } from '../render3d/biome';
 import type { Ghost, OverlayState, View3D } from '../render3d/view3d';
-import { el, TAG_TEXT } from '../ui/hud';
+import { el } from '../ui/hud';
+import { attackLine, infoCard, RT_TAG_TEXT } from './info';
 
 export interface BattleScreenOpts {
   title: string;
@@ -92,6 +93,13 @@ export class BattleScreen {
   private moreOpen = false;
   private disposed = false;
   private additive = false;
+  /** Enemy whose attack preview is up (touch: tap it again to attack). */
+  private pendingAttack: string | null = null;
+  /** Enemy under the mouse (laptop: preview on hover). */
+  private hoverEnemy: string | null = null;
+  private previewEl = el('div', { class: 'b3-attack hidden' });
+  private previewKey = '';
+  private infoOpen: HTMLElement | null = null;
   private endTimer = 0;
 
   constructor(
@@ -152,7 +160,7 @@ export class BattleScreen {
       this.startBtn.onclick = () => this.startBattle();
       bottom.append(this.startBtn);
     }
-    this.root.append(this.badges, this.top, this.toasts, this.chip, this.panel, bottom);
+    this.root.append(this.badges, this.previewEl, this.top, this.toasts, this.chip, this.panel, bottom);
     for (const u of this.state.units) {
       const b = el('div', { class: `b3-badge ${u.side}` });
       b.innerHTML = `${badgeSvg(u.type.symbol, u.side, 30, u.type.level ?? 1)}<div class="hp"><i></i></div>`;
@@ -162,7 +170,25 @@ export class BattleScreen {
     for (const u of this.ownUnits()) {
       const c = el('button', { class: 'b3-card' });
       c.innerHTML = `${badgeSvg(u.type.symbol, u.side, 34, u.type.level ?? 1)}<div class="hp"><i></i></div><span class="st"></span>`;
-      c.onclick = (e) => this.cardTap(u.id, (e as MouseEvent).shiftKey);
+      c.onclick = (e) => {
+        if (c.dataset.long === '1') {
+          c.dataset.long = '';
+          return;
+        }
+        this.cardTap(u.id, (e as MouseEvent).shiftKey);
+      };
+      c.oncontextmenu = (e) => {
+        e.preventDefault();
+        this.openInfo(u.id);
+      };
+      let t = 0;
+      c.addEventListener('pointerdown', () => {
+        t = window.setTimeout(() => {
+          c.dataset.long = '1';
+          this.openInfo(u.id);
+        }, 500);
+      });
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) c.addEventListener(ev, () => window.clearTimeout(t));
       this.cards.append(c);
       this.cardEls.set(u.id, c);
     }
@@ -252,6 +278,7 @@ export class BattleScreen {
   // ---------- Selection and orders ----------
 
   private select(ids: string[]): void {
+    this.pendingAttack = null;
     this.selection = ids.filter((id) => {
       const u = unitById(this.state, id);
       return !!u && u.side === PLAYER && isOnMap(u) && !isRouted(u);
@@ -396,12 +423,19 @@ export class BattleScreen {
       return;
     }
     if (u && u.side !== PLAYER) {
-      if (this.selection.length && this.phase === 'battle') this.issueAttack(u, double);
-      else {
+      if (this.selection.length && this.phase === 'battle') {
+        // Touch: the first tap previews the attack, the second confirms (double tap: run).
+        // Mouse right-click attacks at once.
+        if (button === 2 || this.pendingAttack === u.id) {
+          this.issueAttack(u, double);
+          this.pendingAttack = null;
+        } else this.pendingAttack = u.id;
+      } else {
         this.inspect = this.inspect === u.id ? null : u.id;
       }
       return;
     }
+    this.pendingAttack = null;
     const g = this.view.screenToCell(px, py);
     if (!g) return;
     if (this.selection.length) this.issueMove(g, null, double);
@@ -460,6 +494,16 @@ export class BattleScreen {
       this.longTimer = window.setTimeout(() => {
         if (this.mode === 'none' && this.pointers.has(p.id)) this.beginOrder(p);
       }, LONG_PRESS);
+    } else if (e.button === 0) {
+      // Nothing selected: holding a unit opens its card.
+      this.longTimer = window.setTimeout(() => {
+        if (this.mode !== 'none' || !this.pointers.has(p.id)) return;
+        const u = this.pick(p.sx, p.sy);
+        if (u) {
+          this.mode = 'pinch'; // swallow the release
+          this.openInfo(u.id);
+        }
+      }, LONG_PRESS + 120);
     }
   }
 
@@ -484,6 +528,10 @@ export class BattleScreen {
 
   private move(e: PointerEvent): void {
     const p = this.pointers.get(e.pointerId);
+    if (e.pointerType === 'mouse' && !p && e.target === this.view.canvas) {
+      const u = this.selection.length ? this.pick(e.clientX, e.clientY) : null;
+      this.hoverEnemy = u && u.side !== PLAYER ? u.id : null;
+    }
     if (!p) return;
     const dx = e.clientX - p.x;
     const dy = e.clientY - p.y;
@@ -703,9 +751,59 @@ export class BattleScreen {
       const info = el('div', { class: 'b3-info' });
       info.innerHTML =
         `<div>Melee ${fmt(st.melee)} · Impact ${fmt(st.impact)} · Armor ${fmt(st.armor)} · Morale ${fmt(st.morale)}${st.ranged ? ` · Ranged ${fmt(st.ranged)} (${st.range})` : ''}</div>` +
-        u.type.tags.map((t) => `<div>• ${TAG_TEXT[t]}</div>`).join('');
+        u.type.tags.map((t) => `<div>• ${RT_TAG_TEXT[t]}</div>`).join('');
       this.panel.append(info);
     }
+  }
+
+  // ---------- Unit card and attack preview ----------
+
+  private openInfo(id: string): void {
+    const u = unitById(this.state, id);
+    if (!u || this.infoOpen) return;
+    const wasPaused = this.paused;
+    this.setPaused(true);
+    this.infoOpen = infoCard(this.state, u, () => {
+      this.infoOpen?.remove();
+      this.infoOpen = null;
+      this.setPaused(wasPaused);
+    });
+    this.root.append(this.infoOpen);
+  }
+
+  /** The preview card next to the enemy being targeted: the deciding numbers first. */
+  private updatePreview(alpha: number): void {
+    const id = this.phase === 'battle' ? (this.pendingAttack ?? this.hoverEnemy) : null;
+    const t = id ? unitById(this.state, id) : undefined;
+    const us = this.selectedUnits();
+    if (!t || !isOnMap(t) || !us.length) {
+      if (this.previewKey) {
+        this.previewEl.classList.add('hidden');
+        this.previewKey = '';
+      }
+      if (this.pendingAttack && (!t || !isOnMap(t))) this.pendingAttack = null;
+      return;
+    }
+    const lines = us.slice(0, 3).map((u) => attackLine(this.state, u, t));
+    const touch = this.pendingAttack === t.id;
+    const key = `${t.id}|${lines.map((l) => l.text).join('|')}|${touch}`;
+    if (key !== this.previewKey) {
+      this.previewKey = key;
+      this.previewEl.replaceChildren(
+        el('b', {}, `Attack ${t.type.name}`),
+        ...lines.map((l) => el('div', { class: l.good ? 'good' : 'bad' }, l.text)),
+        el('small', {}, lines[0]!.detail),
+        ...(us.length > 3 ? [el('small', {}, `+${us.length - 3} more units`)] : []),
+        el('em', {}, touch ? 'Tap the enemy again to attack (double tap: run).' : 'Right-click to attack.'),
+      );
+      this.previewEl.classList.remove('hidden');
+    }
+    const a = this.view.armies?.anchor(t, alpha) ?? { x: t.x, y: t.y };
+    const p = this.view.project(a.x, a.y, 3.4);
+    const w = this.previewEl.offsetWidth || 280;
+    const x = Math.min(innerWidth - w - 8, Math.max(8, p.x - w / 2));
+    const y = Math.max(64, p.y - (this.previewEl.offsetHeight || 110) - 30);
+    this.previewEl.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
   }
 
   // ---------- Tutorial ----------
@@ -929,6 +1027,7 @@ export class BattleScreen {
       }
     }
     this.renderPanel();
+    this.updatePreview(alpha);
   }
 }
 

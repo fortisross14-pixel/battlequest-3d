@@ -11,6 +11,8 @@ export interface Biome {
   rough: number;
   forestFloor: number;
   bank: number;
+  /** Dirt roads. */
+  road: number;
   rock: number;
   water: number;
   leaf: number[];
@@ -34,6 +36,7 @@ export const BIOMES: Record<BiomeId, Biome> = {
     rough: 0x8e8c5a,
     forestFloor: 0x4f6e35,
     bank: 0xb7a678,
+    road: 0x7d6a48,
     rock: 0x8c877c,
     water: 0x4f86a8,
     leaf: [0x3f7a35, 0x4c8a3a, 0x356b2e],
@@ -53,6 +56,7 @@ export const BIOMES: Record<BiomeId, Biome> = {
     rough: 0x77784e,
     forestFloor: 0x3c5a2c,
     bank: 0x9e9070,
+    road: 0x6b5a3e,
     rock: 0x7f7c76,
     water: 0x3f7393,
     leaf: [0x2f5f2c, 0x2a5428, 0x3a6c33],
@@ -72,6 +76,7 @@ export const BIOMES: Record<BiomeId, Biome> = {
     rough: 0xa8956a,
     forestFloor: 0x6d7442,
     bank: 0xcdbb8c,
+    road: 0x8a7350,
     rock: 0xb1a58d,
     water: 0x4d8aa6,
     leaf: [0x5f7a3c, 0x6c8546, 0x51693a],
@@ -91,6 +96,7 @@ export const BIOMES: Record<BiomeId, Biome> = {
     rough: 0xa98a5d,
     forestFloor: 0x7c7a4a,
     bank: 0xd1bf8f,
+    road: 0x86704c,
     rock: 0xa08c70,
     water: 0x528ca3,
     leaf: [0x6d7a3e, 0x7a8546, 0x5f6b38],
@@ -110,6 +116,7 @@ export const BIOMES: Record<BiomeId, Biome> = {
     rough: 0xb9946a,
     forestFloor: 0x8c8a52,
     bank: 0xb3a47a,
+    road: 0x8f744c,
     rock: 0xb08f6c,
     water: 0x4e8fa4,
     leaf: [0x6f8a3c, 0x7e9446, 0x5f7a36],

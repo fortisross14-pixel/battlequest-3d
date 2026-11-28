@@ -148,7 +148,10 @@ export type RtEvent =
 export interface RtState {
   id: string;
   name: string;
+  /** The battle map, with its road layer (`map.roads`). */
   map: BattleMap;
+  /** Road centre lines for drawing (cell coordinates). */
+  roadLines: P2[][];
   units: RtUnit[];
   sides: Record<Side, RtSide>;
   /** Battle clock in seconds. */

@@ -76,3 +76,29 @@ Milestone checklist. See section 12 of `GAME_DESIGN.md`.
 - Pacing slowed for 3–5 minute battles (AI vs AI: 2–3 minutes). Win rates and difficulty per battle are not measured yet: that is the balance phase.
 - The turn-based Pixi battle code (`src/render`, `src/ui/controller.ts`, `src/ui/hud.ts`, `src/ai`) is no longer used in play but is kept, with its tests, for its data and helpers.
 - "Hot-seat battle" on the menu now opens a quick battle against the AI on the river sandbox map.
+
+## BattleQuest 3D roadmap (owner, 2026-11-28)
+
+### Milestone 1: Ground and orders ✔
+- [x] Rivers only crossable at bridges and fords; water stays inside river squares, fords drawn as shallow sandbars with stones
+- [x] Roads from the main bridges and fords to the map edges (generated from the map)
+- [x] Speed by unit type and ground: chariots ×1.5 on roads and slow in rough ground, cavalry ×1.25 on roads and slow in woods, light foot at full speed in rough ground and woods; chariots enter woods only along a road
+- [x] Attack preview before ordering: tap an enemy once for the card, again to attack (laptop: hover to preview, right-click attacks)
+- [x] Unit info card: right-click or long-press a unit card (long-press a unit on the field with nothing selected)
+
+### Milestone 2: Light and weather
+- [ ] Time of day per battle (dawn, noon, dusk): sun angle, colour, shadows
+- [ ] Weather: clear, overcast, rain (RainPenalty, slower ground), fog (shorter sight and range), wind for smoke
+- [ ] Briefing line naming the conditions
+
+### Milestone 3: Depth
+- [ ] Fatigue (running and fighting tire units; rest recovers)
+- [ ] Formations (line, column, square; frontage width) and control groups
+- [ ] Line of sight and hidden units (ambushes), reinforcements arriving during battle
+- [ ] Smarter enemy AI (reserves, regrouping, retreating beaten units)
+
+### Milestone 4: Art and animation
+- [ ] Opening narrative with transitions (fade in, out on close) and the battle intro
+- [ ] Unit card art (prompt: `docs/art/unit-card-prompt.md`) and general portraits
+- [ ] Victory and defeat moments, sound
+

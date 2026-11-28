@@ -24,6 +24,8 @@ export interface BattleMap {
   height: number;
   /** Row-major: index = y * width + x. */
   cells: Cell[];
+  /** BattleQuest 3D: 1 where a road runs through the cell (same indexing). Turn-based rules ignore it. */
+  roads?: number[];
 }
 
 export interface Pos {

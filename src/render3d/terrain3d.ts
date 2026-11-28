@@ -44,7 +44,7 @@ function scatter(seed: number) {
   };
 }
 
-const BED: Partial<Record<TerrainType, number>> = { river: -1.35, ford: -0.62, bridge: -1.35 };
+const BED: Partial<Record<TerrainType, number>> = { river: -1.35, ford: -0.36, bridge: -1.35 };
 
 /** The ground's shape: heights in world units at any point in cell coordinates. */
 export class Ground {
@@ -53,15 +53,54 @@ export class Ground {
   private elev: Float32Array;
   private bed: Float32Array;
 
-  constructor(readonly map: BattleMap) {
+  private wet: Float32Array;
+  /** Road segments [ax, ay, bx, by] in cell coordinates. */
+  private roadSegs: number[] = [];
+
+  constructor(
+    readonly map: BattleMap,
+    roadLines: { x: number; y: number }[][] = [],
+  ) {
     this.w = map.width;
     this.h = map.height;
     this.elev = new Float32Array(this.w * this.h);
     this.bed = new Float32Array(this.w * this.h);
+    this.wet = new Float32Array(this.w * this.h);
     map.cells.forEach((c, i) => {
       this.elev[i] = c.elevation;
       this.bed[i] = BED[c.terrain] ?? 0;
+      this.wet[i] = BED[c.terrain] !== undefined ? 1 : 0;
     });
+    for (const l of roadLines)
+      for (let i = 0; i < l.length - 1; i++) this.roadSegs.push(l[i]!.x, l[i]!.y, l[i + 1]!.x, l[i + 1]!.y);
+  }
+
+  /** Distance (cells) to the nearest road centre line. */
+  roadDist(cx: number, cy: number): number {
+    let best = Infinity;
+    const r = this.roadSegs;
+    for (let i = 0; i < r.length; i += 4) {
+      const ax = r[i]!;
+      const ay = r[i + 1]!;
+      const dx = r[i + 2]! - ax;
+      const dy = r[i + 3]! - ay;
+      const l2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / l2));
+      const d = Math.hypot(cx - ax - t * dx, cy - ay - t * dy);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  /**
+   * River and ford beds. The wet share decides where the bank is (the water's edge sits on
+   * the cell boundary, so dry squares stay dry); the depth comes from the wet cells only.
+   */
+  private bedAt(cx: number, cy: number): number {
+    const w = this.field(this.wet, cx, cy, 1);
+    if (w <= 0.4) return 0;
+    const d = this.field(this.bed, cx, cy, 1) / Math.max(w, 1e-3);
+    return d * Math.min(1, (w - 0.4) / 0.3);
   }
 
   terrain(cx: number, cy: number): TerrainType {
@@ -105,7 +144,7 @@ export class Ground {
   /** Terrain height (world units) at a point in cell coordinates. */
   height(cx: number, cy: number): number {
     let y = this.field(this.elev, cx, cy, 1) * LEVEL;
-    const bed = this.field(this.bed, cx, cy, 0);
+    const bed = this.bedAt(cx, cy);
     y += bed;
     y += (valueNoise(cx * 1.3, cy * 1.3, 1) - 0.5) * 0.28 + (valueNoise(cx * 4, cy * 4, 2) - 0.5) * 0.08;
     const out = this.outside(cx, cy);
@@ -163,6 +202,7 @@ function groundMesh(g: Ground, biome: Biome): THREE.Mesh {
   const floor = hex(biome.forestFloor);
   const bank = hex(biome.bank);
   const rock = hex(biome.rock);
+  const road = hex(biome.road);
   const tri = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => {
     const pts = [
       [ax, ay],
@@ -189,8 +229,11 @@ function groundMesh(g: Ground, biome: Biome): THREE.Mesh {
     c = mix(c, grass[0]!, n * 0.5);
     if (g.inside(mx, my) || g.outside(mx, my) < 1.2) {
       if (t === 'rough') c = mix(c, rough, 0.75);
+      if (t === 'ford') c = mix(c, bank, 0.85);
       if (t === 'forest') c = mix(c, floor, 0.85);
     }
+    const rd = g.roadDist(mx, my);
+    if (rd < 0.34 && hs > WATER_Y - 0.05) c = mix(c, road, rd < 0.22 ? 1 : 0.55);
     const sl = g.slope(mx, my);
     if (sl > 0.32) c = mix(c, rock, Math.min(1, (sl - 0.32) * 2.2));
     if (hs < WATER_Y + 0.35) c = mix(c, bank, Math.min(1, (WATER_Y + 0.35 - hs) * 2.5));

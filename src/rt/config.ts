@@ -29,6 +29,20 @@ export const RT = {
     /** A move starts going forward once the heading is within this many degrees of the path. */
     walkWhileTurningDeg: 55,
     arriveCells: 0.12,
+    /** Speed on each terrain by body type (1 = open ground; 0 = cannot enter). Rivers: never. */
+    terrainSpeed: {
+      infantry: { open: 1, rough: 0.7, forest: 0.55, ford: 0.45, bridge: 0.9, river: 0 },
+      cavalry: { open: 1, rough: 0.6, forest: 0.35, ford: 0.5, bridge: 0.8, river: 0 },
+      chariot: { open: 1, rough: 0.45, forest: 0.3, ford: 0.35, bridge: 0.8, river: 0 },
+      elephant: { open: 1, rough: 0.75, forest: 0.5, ford: 0.55, bridge: 0.7, river: 0 },
+      artillery: { open: 1, rough: 0.5, forest: 0.25, ford: 0.3, bridge: 0.8, river: 0 },
+    },
+    /** On a road (outside fords and bridges), whatever the ground beside it. */
+    roadSpeed: { infantry: 1.15, cavalry: 1.25, chariot: 1.5, elephant: 1.1, artillery: 1.4 },
+    /** Light foot and RoughTerrainOK troops move through rough ground and woods at least this fast. */
+    lightRoughSpeed: 0.9,
+    /** RoughTerrainBad troops (heavy horse) lose this much more in rough ground and woods. */
+    roughTerrainBadSpeed: 0.8,
   },
   contact: {
     /** Centre distance (cells) at which enemy units meet in melee. */

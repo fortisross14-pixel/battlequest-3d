@@ -29,12 +29,12 @@ export const RT_TUTORIALS: Record<string, RtTutorialStep[]> = {
       units: ['p0'],
     },
     {
-      text: 'Now tap the gold enemy to attack it. Running into an enemy is a charge: it hits hardest.',
+      text: 'Tap the gold enemy: a card shows what the attack will do. Tap it again to attack. Running into an enemy is a charge.',
       until: 'attack',
       units: ['p0', 'e0'],
     },
     {
-      text: 'Hit its flank: select your northern chariots, then tap the same enemy. Flanks take ×1.5, the rear ×2.',
+      text: 'Hit its flank: select your northern chariots, then tap the same enemy twice. Chariots are fastest on roads.',
       until: 'flankCharge',
       units: ['p1', 'e0'],
     },
@@ -56,7 +56,7 @@ export const RT_TUTORIALS: Record<string, RtTutorialStep[]> = {
       units: ['symbol:archer'],
     },
     {
-      text: 'Archers shoot at anything in their fan on their own. Tap an enemy to make them target it.',
+      text: 'Archers shoot at anything in their fan on their own. Tap an enemy twice to make them target it.',
       until: 'shoot',
     },
     {

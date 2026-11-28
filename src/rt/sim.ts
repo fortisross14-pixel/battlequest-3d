@@ -19,7 +19,8 @@ import {
   type Calc,
 } from './combat';
 import { DEG, RT } from './config';
-import { canEnter, cellOf, elevationAt, findPath, terrainAt, terrainCost } from './terrain';
+import { generateRoads } from './roads';
+import { canEnter, cellOf, elevationAt, findPath, speedAt, terrainAt } from './terrain';
 import type {
   Arc,
   P2,
@@ -124,10 +125,13 @@ export function createRtBattle(sc: Scenario, opts: { timeLimit?: number } = {}):
       ),
     };
   };
+  const roads = generateRoads(base.map);
+  const map = { ...base.map, roads: roads.cells };
   return {
     id: sc.id,
     name: sc.name,
-    map: base.map,
+    map,
+    roadLines: roads.lines,
     units,
     sides: { blue: side('blue'), red: side('red') },
     time: 0,
@@ -534,8 +538,8 @@ function rotateToward(u: RtUnit, target: number, rate: number, dt: number): bool
 }
 
 function speedOf(s: RtState, u: RtUnit, run: boolean): number {
-  let v = baseSpeed(u) / Math.max(0.5, terrainCost(u.type, terrainAt(s.map, u)));
-  if (!Number.isFinite(v)) v = baseSpeed(u) * 0.3;
+  let v = baseSpeed(u) * speedAt(s.map, u.type, u);
+  if (v <= 0) v = baseSpeed(u) * 0.3;
   if (run) v *= RT.movement.runMultiplier;
   if (isRouted(u)) v *= RT.movement.routMultiplier;
   else if (u.cohesion >= Cohesion.Fragmented) v *= RT.movement.fragmentedMultiplier;

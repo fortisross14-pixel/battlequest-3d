@@ -124,7 +124,7 @@ export class View3D {
 
   load(state: RtState, biome: Biome, seed: number): void {
     this.clear();
-    const g = new Ground(state.map);
+    const g = new Ground(state.map, state.roadLines);
     this.ground = g;
     const { group, ground } = buildTerrain(g, biome, seed);
     this.groundMesh = ground;

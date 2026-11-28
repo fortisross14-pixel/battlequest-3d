@@ -1,6 +1,7 @@
 import { RULES } from '../core/config';
 import { cellAt, connects, cutsCorner, isPassable } from '../core/map';
 import type { BattleMap, Dir, TerrainType, UnitType } from '../core/types';
+import { RT } from './config';
 import type { P2 } from './types';
 
 /** Terrain and pathfinding on the continuous battlefield (cell coordinates). */
@@ -17,26 +18,46 @@ export function elevationAt(map: BattleMap, p: P2): number {
   return cellAt(map, cellOf(p))?.elevation ?? 0;
 }
 
-/** Whether this unit type can stand in that cell. */
+export function onRoad(map: BattleMap, cx: number, cy: number): boolean {
+  return !!map.roads?.[cy * map.width + cx];
+}
+
+/** Whether this unit type can stand in that cell (chariots keep out of woods unless on a road). */
 export function canEnter(map: BattleMap, t: UnitType, cx: number, cy: number): boolean {
   const c = cellAt(map, { x: cx, y: cy });
   if (!c) return false;
   if (!Number.isFinite(RULES.terrain[c.terrain].moveCost)) return false;
-  if (c.terrain === 'forest' && t.tags.includes('RoughTerrainVeryBad')) return false;
+  if (c.terrain === 'forest' && t.tags.includes('RoughTerrainVeryBad') && !onRoad(map, cx, cy)) return false;
   return true;
 }
 
-/** Movement cost multiplier of a terrain for a unit type (1 = open ground). */
-export function terrainCost(t: UnitType, terrain: TerrainType): number {
-  const base = RULES.terrain[terrain].moveCost;
-  if (!Number.isFinite(base)) return Infinity;
+/** Speed multiplier for a unit type on a terrain (1 = open ground), roads included. */
+export function terrainSpeed(t: UnitType, terrain: TerrainType, road = false): number {
+  const M = RT.movement;
+  if (!Number.isFinite(RULES.terrain[terrain].moveCost)) return 0;
+  if (road && terrain !== 'ford' && terrain !== 'bridge') return M.roadSpeed[t.category];
+  let v: number = M.terrainSpeed[t.category][terrain];
   const roughish = terrain === 'rough' || terrain === 'forest';
-  if (roughish && t.tags.includes('RoughTerrainOK')) return RULES.movement.roughTerrainOkMultiplier;
-  if (roughish && t.tags.includes('RoughTerrainBad'))
-    return base * RULES.movement.roughTerrainBadMultiplier;
-  if (roughish && t.tags.includes('RoughTerrainVeryBad'))
-    return base * RULES.movement.roughTerrainBadMultiplier;
-  return base;
+  if (roughish && (t.tags.includes('RoughTerrainOK') || (t.light && t.category === 'infantry')))
+    v = Math.max(v, M.lightRoughSpeed);
+  if (roughish && t.tags.includes('RoughTerrainBad')) v *= M.roughTerrainBadSpeed;
+  return v;
+}
+
+/** Path cost multiplier of a cell for a unit type (the inverse of its speed there). */
+export function cellCost(map: BattleMap, t: UnitType, cx: number, cy: number): number {
+  const c = cellAt(map, { x: cx, y: cy });
+  if (!c) return Infinity;
+  const v = terrainSpeed(t, c.terrain, onRoad(map, cx, cy));
+  return v > 0 ? 1 / v : Infinity;
+}
+
+/** Speed multiplier where a unit stands. */
+export function speedAt(map: BattleMap, t: UnitType, p: P2): number {
+  const c = cellOf(p);
+  const cell = cellAt(map, c);
+  if (!cell) return 1;
+  return terrainSpeed(t, cell.terrain, onRoad(map, c.x, c.y));
 }
 
 const DIRS: [number, number, Dir][] = [
@@ -92,7 +113,8 @@ export function findPath(map: BattleMap, t: UnitType, from: P2, to: P2): P2[] {
     const y = (i - x) / W;
     const dx = Math.abs(x - goalCell.x);
     const dy = Math.abs(y - goalCell.y);
-    return Math.max(dx, dy) + 0.414 * Math.min(dx, dy);
+    // Scaled by the cheapest step (a road) so the search still finds the quickest route.
+    return (Math.max(dx, dy) + 0.414 * Math.min(dx, dy)) / RT.movement.roadSpeed[t.category];
   };
   while (open.length) {
     let bi = 0;
@@ -122,7 +144,7 @@ export function findPath(map: BattleMap, t: UnitType, from: P2, to: P2): P2[] {
       if (closed[ni]) continue;
       const terr = cellAt(map, { x: nx, y: ny })!;
       const climb = terr.elevation > (cellAt(map, pos)?.elevation ?? 0) ? 1.3 : 1;
-      const cost = (dx && dy ? 1.414 : 1) * terrainCost(t, terr.terrain) * climb;
+      const cost = (dx && dy ? 1.414 : 1) * cellCost(map, t, nx, ny) * climb;
       const ng = g[cur]! + cost;
       if (ng < g[ni]!) {
         g[ni] = ng;
@@ -143,7 +165,7 @@ export function findPath(map: BattleMap, t: UnitType, from: P2, to: P2): P2[] {
 
 function maxCostAlong(map: BattleMap, t: UnitType, pts: P2[]): number {
   let m = 0;
-  for (const p of pts) m = Math.max(m, terrainCost(t, terrainAt(map, p)));
+  for (const p of pts) m = Math.max(m, cellCost(map, t, Math.floor(p.x), Math.floor(p.y)));
   return m;
 }
 
@@ -156,7 +178,7 @@ export function clearLine(map: BattleMap, t: UnitType, a: P2, b: P2, limit = Inf
     const p = { x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n };
     const c = cellOf(p);
     if (!canEnter(map, t, c.x, c.y)) return false;
-    if (terrainCost(t, terrainAt(map, p)) > limit + 1e-9) return false;
+    if (cellCost(map, t, c.x, c.y) > limit + 1e-9) return false;
     if (c.x !== prev.x || c.y !== prev.y) {
       // Bridges connect only along their axis; diagonal cell changes must not cut corners.
       const dx = Math.sign(c.x - prev.x);
