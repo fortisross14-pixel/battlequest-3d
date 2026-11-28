@@ -206,8 +206,54 @@ export class View3D {
   // ---------- Camera ----------
 
   private pitchFor(d: number): number {
+    // Tactical overview: nearly straight down, eased in and out with the camera.
+    if (this.overviewK > 0.001) {
+      const t = (d - this.minDist) / (this.maxDist - this.minDist);
+      const normal = 0.42 + Math.max(0, Math.min(1, t)) * 0.62;
+      return normal + (1.42 - normal) * this.overviewK;
+    }
     const t = (d - this.minDist) / (this.maxDist - this.minDist);
     return 0.42 + Math.max(0, Math.min(1, t)) * 0.62;
+  }
+
+  /** Tactical overview (Wave A): 0 = normal camera, 1 = top-down. */
+  private overviewK = 0;
+  private overviewOn = false;
+  private beforeOverview: { x: number; z: number; dist: number; yaw: number } | null = null;
+
+  get overview(): boolean {
+    return this.overviewOn;
+  }
+
+  /** Switches the high top-down view on or off; off puts the camera back where it was. */
+  setOverview(on: boolean): void {
+    if (on === this.overviewOn || !this.ground) return;
+    this.overviewOn = on;
+    if (on) {
+      this.beforeOverview = { x: this.target.x, z: this.target.z, dist: this.dist, yaw: this.yaw };
+      this.fit(undefined, false);
+      this.yaw = Math.round(this.cur.yaw / (Math.PI * 2)) * Math.PI * 2;
+    } else if (this.beforeOverview) {
+      const b = this.beforeOverview;
+      this.target.x = b.x;
+      this.target.z = b.z;
+      this.dist = b.dist;
+      this.yaw = b.yaw;
+      this.beforeOverview = null;
+    }
+  }
+
+  /** The four ground points (cells) at the corners of the free view, for the minimap. */
+  footprint(): ({ x: number; y: number } | null)[] {
+    const r = this.canvas.getBoundingClientRect();
+    const top = r.top + this.padding.top + 8;
+    const bot = r.bottom - this.padding.bottom;
+    return [
+      this.screenToCell(r.left, top),
+      this.screenToCell(r.right, top),
+      this.screenToCell(r.right, bot),
+      this.screenToCell(r.left, bot),
+    ];
   }
 
   private placeCamera(): void {
@@ -223,7 +269,7 @@ export class View3D {
     const m = 2 * CELL;
     this.target.x = Math.min(this.ground.w * CELL + m, Math.max(-m, this.target.x));
     this.target.z = Math.min(this.ground.h * CELL + m, Math.max(-m, this.target.z));
-    this.dist = Math.min(this.maxDist, Math.max(this.minDist, this.dist));
+    this.dist = Math.min(this.maxDist * (this.overviewOn ? 1.25 : 1), Math.max(this.minDist, this.dist));
   }
 
   private worldPerPixel(): number {
@@ -273,18 +319,28 @@ export class View3D {
     this.clampTarget();
   }
 
-  /** Frames the whole battlefield, leaning towards `towards` (the player's army). */
-  fit(towards?: P2): void {
+  /**
+   * Frames the whole battlefield, leaning towards `towards` (the player's army), inside the
+   * part of the screen the HUD leaves free (`padding`, measured by the battle screen).
+   */
+  fit(towards?: P2, snap = true): void {
     if (!this.ground) return;
     const g = this.ground;
     const aspect = this.camera.aspect;
-    const span = Math.max(g.w * CELL * 0.95, (g.h * CELL * 1.25) * aspect);
-    this.dist = Math.min(this.maxDist, (span / aspect / 2 / Math.tan((this.camera.fov * Math.PI) / 360)) * 1.05);
+    const H = this.canvas.clientHeight || 800;
+    const free = Math.max(0.45, (H - this.padding.top - this.padding.bottom) / H);
+    const span = Math.max(g.w * CELL * 0.95, (g.h * CELL * 1.25) * aspect / free);
+    this.dist = Math.min(this.maxDist * (this.overviewOn ? 1.25 : 1), (span / aspect / 2 / Math.tan((this.camera.fov * Math.PI) / 360)) * 1.05);
     this.yaw = 0;
     const cx = g.w / 2 + (towards ? (towards.x - g.w / 2) * 0.15 : 0);
-    this.target.set(cx * CELL, 0, (g.h / 2 + 0.6) * CELL);
+    // Shift the field so its centre sits in the middle of the free area, not of the screen.
+    const pitch = this.overviewOn ? 1.42 : this.pitchFor(this.dist);
+    const wpp = (2 * this.dist * Math.tan((this.camera.fov * Math.PI) / 360)) / H;
+    const shiftPx = (this.padding.bottom - this.padding.top) / 2;
+    const dz = (shiftPx * wpp) / Math.max(0.3, Math.sin(pitch));
+    this.target.set(cx * CELL, 0, (g.h / 2 + 0.6) * CELL + dz);
     this.clampTarget();
-    this.cur = { x: this.target.x, z: this.target.z, dist: this.dist, yaw: this.yaw };
+    if (snap) this.cur = { x: this.target.x, z: this.target.z, dist: this.dist, yaw: this.yaw };
   }
 
   private sweepUntil = 0;
@@ -304,6 +360,7 @@ export class View3D {
     this.cur.z += (this.target.z - this.cur.z) * k;
     this.cur.dist += (this.dist - this.cur.dist) * k;
     this.cur.yaw += (this.yaw - this.cur.yaw) * k;
+    this.overviewK += ((this.overviewOn ? 1 : 0) - this.overviewK) * (1 - Math.exp(-dt * 6));
     this.placeCamera();
   }
 

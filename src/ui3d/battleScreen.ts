@@ -7,6 +7,7 @@ import { RT } from '../rt/config';
 import { fatigueTier, formationsOf, type Formation, type Frontage } from '../rt/depth';
 import {
   applyCommand,
+  canRun,
   drainEvents,
   formatClock,
   generalUnitOf,
@@ -21,11 +22,17 @@ import type { RtTutorialStep } from '../rt/tutorials';
 import type { P2, RtEvent, RtState, RtUnit } from '../rt/types';
 import type { Biome } from '../render3d/biome';
 import type { Ghost, OverlayState, View3D } from '../render3d/view3d';
-import { generalArt, troopArt } from '../ui/art';
+import { troopArt } from '../ui/art';
 import { openBubble, type Bubble, type Petal } from './bubble';
 import { sound } from './sound';
 import { el } from '../ui/hud';
 import { attackLine, infoCard, RT_TAG_TEXT } from './info';
+import { icon, iconButton, type IconName } from './icons3d';
+import { Alerts } from './hud/alerts';
+import { GeneralMedallion } from './hud/general';
+import { Minimap } from './hud/minimap';
+import { ObjectivePanel, type BattleRules } from './hud/objective';
+import { terrainInfo } from './hud/terrainInfo';
 
 export interface BattleScreenOpts {
   title: string;
@@ -42,6 +49,8 @@ export interface BattleScreenOpts {
   problem?: string;
   /** Stars already earned here (the title card shows them). */
   starsEarned?: number;
+  /** The campaign battle's victory and star rules, for the live objective. */
+  rules?: BattleRules;
   onEnd: (s: RtState, extra: BattleExtras) => void;
   onExit: (s: RtState, extra: BattleExtras) => void;
 }
@@ -60,13 +69,14 @@ export interface BattleExtras {
   snapshot: string | null;
 }
 
-const WEATHER_ICON: Record<Weather, string> = { clear: '☀', overcast: '☁', rain: '☔', fog: '≋' };
+const WEATHER_ICON: Record<Weather, IconName> = { clear: 'sun', overcast: 'cloud', rain: 'rain', fog: 'fog' };
 const FORMATION_LABEL: Record<Formation, string> = {
-  line: '▭ Line',
-  column: '▯ Column',
-  square: '◻ Square',
-  shieldwall: '▬ Shield wall',
+  line: 'Line',
+  column: 'Column',
+  square: 'Square',
+  shieldwall: 'Shield wall',
 };
+const FORMATION_ICON: Record<Formation, IconName> = { line: 'line', column: 'column', square: 'square', shieldwall: 'shieldwall' };
 const COHESION_TEXT = ['Steady', 'Disrupted', 'Fragmented', 'Routed'];
 const PLAYER: Side = 'blue';
 const LONG_PRESS = 380;
@@ -145,6 +155,23 @@ export class BattleScreen {
     volleys: { blue: 0, red: 0 },
   };
   private shot: string | null = null;
+  private alerts = new Alerts();
+  private objective: ObjectivePanel;
+  private medallion!: GeneralMedallion;
+  private minimap!: Minimap;
+  private terrainChip = el('div', { class: 'b3-terrain hidden' });
+  /** Last strength seen of each enemy unit (the balance bar shows no more than you know). */
+  private lastKnown = new Map<string, number>();
+  /** The worst arc each of your units was last hit from, to alert once per new attack. */
+  private lastArc = new Map<string, string>();
+  private nextCheck = 0;
+  private panelRefs: {
+    name: HTMLElement;
+    sub: HTMLElement;
+    order: HTMLElement;
+    preview: HTMLElement;
+    btns: { b: HTMLButtonElement; on?: () => boolean | 'mixed'; why?: () => string | null }[];
+  } | null = null;
   private extras = (): BattleExtras => ({ stats: this.stats, snapshot: this.shot ?? this.view.snapshot() });
 
   constructor(
@@ -153,12 +180,15 @@ export class BattleScreen {
   ) {
     this.state = opts.state;
     this.phase = opts.deployZone ? 'deploy' : 'battle';
+    this.objective = new ObjectivePanel(opts.rules);
     view.load(this.state, opts.biome, opts.seed);
     view.canvas.classList.remove('hidden');
     view.fit(centroid(this.state.units.filter((u) => u.side === PLAYER)));
     if (opts.deployZone) view.showZone(opts.deployZone);
     this.buildHud();
     document.body.append(this.root);
+    // Frame the field in the space the HUD leaves free.
+    this.layout(true);
     this.bindInput();
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
@@ -248,36 +278,68 @@ export class BattleScreen {
   // ---------- HUD ----------
 
   private buildHud(): void {
-    const menuBtn = el('button', { class: 'btn icon b3-menu', 'aria-label': 'Battle menu' }, '≡');
+    const menuBtn = iconButton('menu', 'Battle menu', 'btn icon b3-menu');
     menuBtn.onclick = () => this.openMenu();
-    const title = el('div', { class: 'b3-title' }, this.opts.title);
     const c = this.state.conditions;
-    const weather = el('div', { class: 'b3-weather', title: conditionsText(c) }, `${WEATHER_ICON[c.weather]} ${conditionsText(c).split(' · ').slice(0, 2).join(' · ')}`);
-    const speeds = el('div', { class: 'b3-speeds' });
-    const mk = (label: string, aria: string, on: () => void) => {
-      const b = el('button', { class: 'btn b3-speed', 'aria-label': aria }, label) as HTMLButtonElement;
+    const wIcon: IconName = c.weather === 'clear' && (c.time === 'dawn' || c.time === 'dusk') ? 'dusk' : WEATHER_ICON[c.weather];
+    const sub = el('small', { title: conditionsText(c) });
+    sub.innerHTML = icon(wIcon, 14);
+    sub.append(` ${[this.opts.subtitle?.split(' · ')[0], conditionsText(c).split(' · ').slice(0, 2).join(' · ')].filter(Boolean).join(' · ')}`);
+    const title = el('div', { class: 'b3-title' }, el('b', {}, this.opts.title), sub);
+    const speeds = el('div', { class: 'b3-speeds', role: 'group', 'aria-label': 'Game speed' });
+    const mk = (name: IconName, aria: string, on: () => void) => {
+      const b = iconButton(name, aria, 'btn b3-speed');
       b.onclick = on;
       this.speedBtns.push(b);
       speeds.append(b);
     };
-    mk('❚❚', 'Pause', () => this.setPaused(!this.paused));
-    mk('1×', 'Normal speed', () => this.setSpeed(1));
-    mk('2×', 'Fast', () => this.setSpeed(2));
-    const mute = el('button', { class: 'btn b3-speed', 'aria-label': 'Sound' }, sound.muted ? '🔇' : '🔊') as HTMLButtonElement;
+    mk('pause', 'Pause (Space)', () => this.setPaused(!this.paused));
+    mk('speed1', 'Normal speed', () => this.setSpeed(1));
+    mk('speed2', 'Fast (2×)', () => this.setSpeed(2));
+    const mute = iconButton(sound.muted ? 'mute' : 'sound', 'Sound', 'btn b3-speed');
     mute.onclick = () => {
       sound.unlock();
       sound.setMuted(!sound.muted);
-      mute.textContent = sound.muted ? '🔇' : '🔊';
+      mute.innerHTML = icon(sound.muted ? 'mute' : 'sound', 20);
     };
     speeds.append(mute);
-    this.balance.innerHTML = '<span class="lbl">Balance</span><div class="bar"><i class="blue"></i><i class="red"></i><em></em></div>';
-    this.top.append(menuBtn, title, weather, this.balance, this.clock, this.losses, speeds);
+    this.balance.innerHTML =
+      '<span class="lbl">Strength on the field <small>estimate</small></span><div class="bar"><i class="blue"></i><i class="red"></i><em></em></div>';
+    this.balance.append(this.losses);
+    this.top.append(menuBtn, title, this.balance, this.clock, speeds);
+
+    // Left column: the live objective, then alerts.
+    const left = el('div', { class: 'b3-left' }, this.objective.root, this.alerts.root);
+    // Right column: minimap and camera.
+    this.minimap = new Minimap(this.state, (p) => this.view.focus(p.x, p.y));
+    const cam = el('div', { class: 'b3-cam', role: 'group', 'aria-label': 'Camera' });
+    const camBtn = (name: IconName, label: string, fn: () => void) => {
+      const b = iconButton(name, label, 'btn icon b3-cam-btn');
+      b.onclick = fn;
+      cam.append(b);
+      return b;
+    };
+    camBtn('recenter', 'Frame the battlefield (F)', () => this.recenter());
+    camBtn('zoomSel', 'Go to the selected units (Z)', () => this.zoomToSelection());
+    this.overviewBtn = camBtn('overview', 'Tactical overview (O)', () => this.toggleOverview());
+    this.minimap.toggle.classList.add('b3-cam-btn');
+    cam.append(this.minimap.toggle);
+    const right = el('div', { class: 'b3-right' }, this.minimap.root, cam);
+
+    this.medallion = new GeneralMedallion(this.state, {
+      select: () => {
+        const gu = generalUnitOf(this.state, PLAYER);
+        if (gu) this.cardTap(gu.id, false);
+      },
+      skill: (id) => this.useSkill(id),
+    });
     const bottom = el('div', { class: 'b3-bottom' });
-    const all = el('button', { class: 'btn b3-all' }, 'All') as HTMLButtonElement;
+    const all = iconButton('swords', 'Select all (Ctrl+A)', 'btn b3-all', true, 18);
+    all.querySelector('.lbl')!.textContent = 'All';
     const groupsBox = el('div', { class: 'b3-groups' });
     all.onclick = () => this.select(this.ownUnits().filter(isFighting).map((u) => u.id));
     for (let n = 1; n <= 4; n++) {
-      const g = el('button', { class: 'btn b3-group', title: `Group ${n}: tap to select, hold to save (Ctrl+${n})` }, String(n)) as HTMLButtonElement;
+      const g = el('button', { class: 'btn b3-group', title: `Group ${n}: tap to select, hold to save (Ctrl+${n})`, 'aria-label': `Group ${n}` }, String(n)) as HTMLButtonElement;
       let t = 0;
       let saved = false;
       g.addEventListener('pointerdown', () => {
@@ -294,13 +356,14 @@ export class BattleScreen {
       this.groupBtns.push(g);
       groupsBox.append(g);
     }
-    bottom.append(all, groupsBox, this.cards);
+    const sel = el('div', { class: 'b3-selbox' }, all, groupsBox);
+    bottom.append(this.medallion.root, sel, this.cards);
     if (this.phase === 'deploy') {
-      this.startBtn = el('button', { class: 'btn primary b3-start' }, 'Start battle') as HTMLButtonElement;
+      this.startBtn = iconButton('horn', 'Start battle', 'btn primary b3-start', true, 22);
       this.startBtn.onclick = () => this.startBattle();
       bottom.append(this.startBtn);
     }
-    this.root.append(this.badges, this.boxEl, this.previewEl, this.top, this.toasts, this.chip, this.panel, bottom);
+    this.root.append(this.badges, this.boxEl, this.previewEl, this.top, left, right, this.chip, this.panel, this.terrainChip, bottom);
     for (const u of this.state.units) {
       const b = el('div', { class: `b3-badge ${u.side}` });
       b.innerHTML = `${badgeSvg(u.type.symbol, u.side, 32, u.type.level ?? 1)}<div class="hp"><i></i><b></b></div><span class="tag"></span>`;
@@ -308,11 +371,13 @@ export class BattleScreen {
       this.badgeEls.set(u.id, b);
     }
     for (const u of this.ownUnits()) {
-      const c = el('button', { class: 'b3-card' });
-      const art = troopArt(u.type.id) ?? (u.type.symbol === 'general' ? generalArt(this.state.sides[u.side].general?.generalId ?? '') : undefined);
-      c.innerHTML = art
-        ? `<img class="art" src="${art}" alt=""><span class="corner">${badgeSvg(u.type.symbol, u.side, 20, u.type.level ?? 1)}</span><div class="hp"><i></i></div><span class="st"></span>`
-        : `${badgeSvg(u.type.symbol, u.side, 34, u.type.level ?? 1)}<div class="hp"><i></i></div><span class="st"></span>`;
+      // The general has the medallion; the tray holds the troops.
+      if (u.type.symbol === 'general' && this.state.sides[PLAYER].general) continue;
+      const c = el('button', { class: 'b3-card', 'aria-label': u.type.name });
+      const art = troopArt(u.type.id);
+      c.innerHTML =
+        (art ? `<img class="art" src="${art}" alt="">` : `<span class="noart">${badgeSvg(u.type.symbol, u.side, 34, u.type.level ?? 1)}</span>`) +
+        `<span class="corner">${badgeSvg(u.type.symbol, u.side, 20, u.type.level ?? 1)}</span><span class="ord"></span><span class="pips"><i class="coh"></i><i class="fat"></i></span><div class="hp"><i></i></div><span class="st"></span>`;
       c.onclick = (e) => {
         if (c.dataset.long === '1') {
           c.dataset.long = '';
@@ -338,6 +403,41 @@ export class BattleScreen {
     this.updateSpeedBtns();
   }
 
+  private overviewBtn: HTMLButtonElement | null = null;
+
+  /** Measures the HUD and tells the camera which part of the screen is free. */
+  private layout(refit = false): void {
+    const top = this.top.getBoundingClientRect().bottom;
+    const bottom = this.root.querySelector('.b3-bottom')?.getBoundingClientRect();
+    this.view.padding = { top: Math.round(top + 6), bottom: Math.round(bottom ? innerHeight - bottom.top + 6 : 120) };
+    if (refit) this.view.fit(centroid(this.state.units.filter((u) => u.side === PLAYER)));
+  }
+
+  private recenter(): void {
+    if (this.view.overview) this.toggleOverview();
+    this.layout();
+    this.view.fit(centroid(this.state.units.filter((u) => u.side === PLAYER && isOnMap(u))), false);
+  }
+
+  private zoomToSelection(): void {
+    const us = this.selectedUnits();
+    if (!us.length) {
+      this.toast('Select units first.', 'info');
+      return;
+    }
+    if (this.view.overview) this.toggleOverview();
+    const c = centroid(us);
+    const spread = Math.max(...us.map((u) => dist(u, c)), 2);
+    this.view.focus(c.x, c.y, Math.max(this.view.minDist + 6, Math.min(this.view.maxDist, spread * 9 + 18)));
+  }
+
+  private toggleOverview(): void {
+    this.layout();
+    this.view.setOverview(!this.view.overview);
+    this.overviewBtn?.classList.toggle('on', this.view.overview);
+    this.root.classList.toggle('overview', this.view.overview);
+  }
+
   private ownUnits(): RtUnit[] {
     return this.state.units.filter((u) => u.side === PLAYER);
   }
@@ -347,12 +447,8 @@ export class BattleScreen {
     this.chip.textContent = text ?? '';
   }
 
-  private toast(text: string, kind: 'good' | 'bad' | 'info' = 'info'): void {
-    const t = el('div', { class: `b3-toast ${kind}` }, text);
-    this.toasts.append(t);
-    while (this.toasts.children.length > 3) this.toasts.firstElementChild?.remove();
-    window.setTimeout(() => t.classList.add('out'), 2600);
-    window.setTimeout(() => t.remove(), 3200);
+  private toast(text: string, kind: 'good' | 'bad' | 'info' = 'info', key?: string): void {
+    this.alerts.push(text, kind === 'bad' ? 'high' : kind, key ? { key } : {});
   }
 
   private setPaused(p: boolean): void {
@@ -369,9 +465,13 @@ export class BattleScreen {
   private updateSpeedBtns(): void {
     const [p, one, two] = this.speedBtns;
     p?.classList.toggle('on', this.paused || this.phase === 'deploy');
-    if (p) p.textContent = this.paused ? '▶' : '❚❚';
-    one?.classList.toggle('on', !this.paused && this.speed === 1);
-    two?.classList.toggle('on', !this.paused && this.speed === 2);
+    if (p) {
+      p.innerHTML = icon(this.paused ? 'play' : 'pause', 20);
+      p.setAttribute('aria-label', this.paused ? 'Resume (Space)' : 'Pause (Space)');
+    }
+    const live = this.phase !== 'deploy' && !this.paused;
+    one?.classList.toggle('on', live && this.speed === 1);
+    two?.classList.toggle('on', live && this.speed === 2);
     this.root.classList.toggle('paused', this.paused && this.phase === 'battle');
   }
 
@@ -385,7 +485,7 @@ export class BattleScreen {
     const help = el(
       'p',
       { class: 'b3-help' },
-      'Tap a unit, then the ground to move or an enemy to attack. Hold and drag to set facing. Two fingers: zoom and turn. Laptop: right-click orders, WASD pans, Q/E turns, Space pauses.',
+      'Tap a unit, then the ground to move or an enemy to attack. Hold and drag to set facing. Two fingers: zoom and turn. Tap the ground with nothing selected to read it. Laptop: right-click orders, WASD pans, Q/E turns, Space pauses, O overview, F frame the field, Z go to selection.',
     );
     resume.onclick = () => {
       back.remove();
@@ -586,8 +686,29 @@ export class BattleScreen {
       return;
     }
     // Left click on open ground: clear the selection (laptop); on touch it keeps it.
+    const hadSelection = this.selection.length > 0;
     if (mouse && button === 0) this.select([]);
     this.inspect = null;
+    // Nothing selected: the tap reads the ground (what it does, from the rules).
+    if (!hadSelection) this.showTerrain(px, py);
+  }
+
+  private terrainTimer = 0;
+
+  private showTerrain(px: number, py: number): void {
+    const g = this.view.screenToCell(px, py);
+    const info = g && terrainInfo(this.state, g);
+    window.clearTimeout(this.terrainTimer);
+    if (!info) {
+      this.terrainChip.classList.add('hidden');
+      return;
+    }
+    this.terrainChip.replaceChildren(el('b', {}, info.name), ...info.lines.map((l) => el('div', {}, l)));
+    this.terrainChip.classList.remove('hidden');
+    const w = 260;
+    this.terrainChip.style.left = `${Math.min(innerWidth - w - 8, Math.max(8, px - w / 2))}px`;
+    this.terrainChip.style.top = `${Math.max(70, py - 20 - info.lines.length * 18 - 40)}px`;
+    this.terrainTimer = window.setTimeout(() => this.terrainChip.classList.add('hidden'), 4000);
   }
 
   // ---------- The command bubble ----------
@@ -604,13 +725,13 @@ export class BattleScreen {
     }
     const us = this.selectedUnits();
     const petals: Petal[] = [
-      { icon: '➜', label: 'Move', tone: 'move', run: () => this.issueMove(g, null, false) },
-      { icon: '»', label: 'Run', tone: 'move', hint: 'tires', run: () => this.issueMove(g, null, true) },
+      { icon: icon('move', 22), label: 'Move', tone: 'move', run: () => this.issueMove(g, null, false) },
+      { icon: icon('run', 22), label: 'Run', tone: 'move', hint: 'tires', run: () => this.issueMove(g, null, true) },
     ];
     const forms = (['line', 'column', 'shieldwall', 'square'] as Formation[]).filter((f) => us.some((x) => formationsOf(x.type).includes(f)));
     if (forms.includes('column'))
       petals.push({
-        icon: '▯',
+        icon: icon('march', 22),
         label: 'March',
         hint: 'in column',
         tone: 'move',
@@ -619,7 +740,7 @@ export class BattleScreen {
           this.issueMove(g, null, false);
         },
       });
-    petals.push({ icon: '■', label: 'Halt', run: () => this.halt() });
+    petals.push({ icon: icon('halt', 22), label: 'Halt', run: () => this.halt() });
     this.bubble = openBubble(this.root, px, py, petals);
   }
 
@@ -631,17 +752,17 @@ export class BattleScreen {
     const petals: Petal[] = [];
     if (shooters.length)
       petals.push({
-        icon: '➶',
+        icon: icon('shoot', 22),
         label: 'Shoot',
         hint: shooters.length < us.length ? 'archers' : 'walk into range',
         tone: 'attack',
         run: () => this.issueAttack(t, false),
       });
     if (fighters.length || !shooters.length) {
-      petals.push({ icon: '⚔', label: 'Charge', hint: 'run in', tone: 'attack', run: () => this.issueAttack(t, true) });
-      petals.push({ icon: '⚒', label: 'Attack', hint: 'walk in', tone: 'attack', run: () => this.issueAttack(t, false) });
+      petals.push({ icon: icon('charge', 22), label: 'Charge', hint: 'run in', tone: 'attack', run: () => this.issueAttack(t, true) });
+      petals.push({ icon: icon('attack', 22), label: 'Attack', hint: 'walk in', tone: 'attack', run: () => this.issueAttack(t, false) });
     }
-    petals.push({ icon: 'ⓘ', label: 'Info', run: () => this.openInfo(t.id) });
+    petals.push({ icon: icon('info', 22), label: 'Info', run: () => this.openInfo(t.id) });
     const card = el('div', { class: 'b3-attack' });
     const lines = us.slice(0, 3).map((u) => attackLine(this.state, u, t));
     card.append(
@@ -656,17 +777,17 @@ export class BattleScreen {
     const us = this.selectedUnits();
     const forms = (['line', 'column', 'shieldwall', 'square'] as Formation[]).filter((f) => us.some((x) => formationsOf(x.type).includes(f)));
     const petals: Petal[] = [
-      { icon: '■', label: 'Halt', run: () => this.halt() },
-      { icon: '⛨', label: 'Brace', run: () => this.hold() },
+      { icon: icon('halt', 22), label: 'Halt', run: () => this.halt() },
+      { icon: icon('brace', 22), label: 'Brace', run: () => this.hold() },
       ...forms.map((f) => ({
-        icon: FORMATION_LABEL[f].split(' ')[0]!,
-        label: FORMATION_LABEL[f].split(' ').slice(1).join(' '),
+        icon: icon(FORMATION_ICON[f], 22),
+        label: FORMATION_LABEL[f],
         run: () => {
           const r = applyCommand(this.state, { type: 'shape', unitIds: this.selection, formation: f });
           if (!r.ok) this.toast(r.reason, 'bad');
         },
       })),
-      { icon: 'ⓘ', label: 'Info', run: () => this.openInfo(u.id) },
+      { icon: icon('info', 22), label: 'Info', run: () => this.openInfo(u.id) },
     ];
     this.bubble = openBubble(this.root, px, py, petals.slice(0, 7));
   }
@@ -773,6 +894,7 @@ export class BattleScreen {
       e.preventDefault();
       this.view.zoomAt(Math.exp(e.deltaY * 0.0015), e.clientX, e.clientY);
     }, { passive: false });
+    this.on(window, 'resize', () => this.layout());
     this.on(window, 'keydown', (e) => this.key(e, true));
     this.on(window, 'keyup', (e) => this.key(e, false));
   }
@@ -791,6 +913,7 @@ export class BattleScreen {
       type: e.pointerType,
     };
     this.closeBubble();
+    this.terrainChip.classList.add('hidden');
     this.pointers.set(e.pointerId, p);
     if (this.pointers.size === 2) {
       window.clearTimeout(this.longTimer);
@@ -942,7 +1065,10 @@ export class BattleScreen {
     } else if (k === 'escape') {
       this.select([]);
       this.inspect = null;
-    } else if (k === 'h') this.halt();
+    } else if (k === 'o') this.toggleOverview();
+    else if (k === 'f') this.recenter();
+    else if (k === 'z') this.zoomToSelection();
+    else if (k === 'h') this.halt();
     else if (k === 'b') this.hold();
     else if (k === 'r') this.toggleRun();
     else if (k === 'a' && (e.ctrlKey || e.metaKey)) {
@@ -1032,6 +1158,10 @@ export class BattleScreen {
     if (!r.ok) this.toast(r.reason, 'bad');
   }
 
+  /**
+   * The orders panel (bottom right). Its buttons are built once per selection and only
+   * their states change as the battle runs, so nothing moves under a finger mid-tap.
+   */
   private renderPanel(): void {
     const s = this.state;
     const sel = this.selectedUnits();
@@ -1041,89 +1171,94 @@ export class BattleScreen {
       if (this.panelKey !== '') {
         this.panel.classList.add('hidden');
         this.panelKey = '';
+        this.panelRefs = null;
       }
       return;
     }
-    const gen = s.sides[u.side].general;
-    const isGen = !!gen && gen.unitId === u.id && !gen.lost;
-    const skills = isGen && u.side === PLAYER ? gen!.skills.map((k) => `${k.id}:${Math.max(0, Math.ceil(k.readyAt - s.time))}`).join(',') : '';
-    const order = u.order.kind + ('run' in u.order && u.order.run ? 'r' : '');
-    const target = u.order.kind === 'attack' ? u.order.targetId : '';
-    const key = [fatigueTier(u.fatigue).name, u.formation, u.frontage, u.reformUntil > s.time, this.phase, sel.map((x) => x.id).join('+'), u.id, Math.round(u.strength), u.cohesion, order, target, u.fireAtWill, u.skirmish, skills, this.moreOpen, this.targeting?.skillId ?? '', u.engaged.length > 0].join('|');
-    if (key === this.panelKey) return;
+    const mine = u.side === PLAYER;
+    const group = sel.length ? sel : [u];
+    const forms = (['line', 'column', 'square', 'shieldwall'] as Formation[]).filter((f) => group.some((x) => formationsOf(x.type).includes(f)));
+    const key = [this.phase, sel.length ? sel.map((x) => x.id).join('+') : `i:${u.id}`, forms.join(','), u.formation === 'line', this.moreOpen, mine].join('|');
+    if (key !== this.panelKey) this.buildPanel(u, group, mine, forms, key);
+    this.refreshPanel(u, group, mine);
+  }
+
+  private buildPanel(u: RtUnit, group: RtUnit[], mine: boolean, forms: Formation[], key: string): void {
+    const s = this.state;
     this.panelKey = key;
     this.panel.classList.remove('hidden');
     this.panel.replaceChildren();
-    const mine = u.side === PLAYER;
     const head = el('div', { class: 'b3-ph' });
-    const name = sel.length > 1 ? `${sel.length} units selected` : u.type.name;
-    head.innerHTML = `${badgeSvg(u.type.symbol, u.side, 30, u.type.level ?? 1)}<div><b>${name}</b><span>${Math.round(u.strength)} men · ${COHESION_TEXT[u.cohesion]} · ${fatigueTier(u.fatigue).name}${u.formation !== 'line' ? ` · ${u.formation}` : ''}${u.engaged.length ? ' · in melee' : ''}</span></div>`;
-    this.panel.append(head);
-    // The deciding numbers first: what an attack order is expected to do.
-    if (mine && u.order.kind === 'attack') {
-      const t = unitById(s, u.order.targetId);
-      if (t && isOnMap(t)) {
-        const shoot = isShooter(u.type);
-        const hit = damageCalc(s, u, t, shoot ? 'ranged' : 'charge', 3);
-        const back = shoot ? null : damageCalc(s, t, u, 'counter');
-        const line = shoot
-          ? `Volleys at ${t.type.name}: ~${Math.round(hit.expected * RT.combat.volleyDamage)} each`
-          : `Charge ${t.type.name}: deals ~${Math.round(hit.expected)}, takes ~${Math.round(back!.expected)}`;
-        const mods = hit.mods.filter((m) => m.value !== 1).slice(0, 3).map((m) => `${m.label} ×${m.value.toFixed(2).replace(/\.?0+$/, '')}`).join(' · ');
-        this.panel.append(el('div', { class: 'b3-preview' }, line), ...(mods ? [el('div', { class: 'b3-mods' }, mods)] : []));
-      }
-    }
-    if (mine) {
-      const row = el('div', { class: 'b3-actions' });
-      const act = (label: string, fn: () => void, on = false, title = '') => {
-        const b = el('button', { class: `btn small${on ? ' on' : ''}`, title }, label) as HTMLButtonElement;
-        b.onclick = fn;
-        row.append(b);
+    head.innerHTML = badgeSvg(u.type.symbol, u.side, 30, u.type.level ?? 1);
+    const name = el('b', {});
+    const sub = el('span', {});
+    head.append(el('div', {}, name, sub));
+    const order = el('div', { class: 'b3-order' });
+    const preview = el('div', { class: 'b3-preview-box' });
+    this.panel.append(head, order, preview);
+    const btns: NonNullable<BattleScreen['panelRefs']>['btns'] = [];
+    const all = (f: (x: RtUnit) => boolean): boolean | 'mixed' => {
+      const n = group.filter(f).length;
+      return n === group.length ? true : n > 0 ? 'mixed' : false;
+    };
+    const row = (cls = '') => {
+      const r = el('div', { class: `b3-actions ${cls}` });
+      this.panel.append(r);
+      return r;
+    };
+    const act = (r: HTMLElement, ico: IconName, label: string, fn: () => void, on?: () => boolean | 'mixed', why?: () => string | null, hotkey = '') => {
+      const b = iconButton(ico, hotkey ? `${label} (${hotkey})` : label, 'btn small b3-act', true, 18);
+      b.querySelector('.lbl')!.textContent = label;
+      b.onclick = () => {
+        const reason = why?.();
+        if (reason) {
+          this.toast(reason, 'info', 'why');
+          return;
+        }
+        fn();
       };
-      if (this.phase === 'battle') {
-        act('■ Halt', () => this.halt(), false, 'H');
-        act('⛨ Brace', () => this.hold(), u.order.kind === 'hold', 'B');
-        const run = sel.every((x) => (x.order.kind === 'move' || x.order.kind === 'attack') && x.order.run);
-        act('» Run', () => this.toggleRun(), run, 'R');
-        if (sel.some((x) => canShoot(x.type)))
-          act('➶ Fire at will', () => applyCommand(s, { type: 'toggle', unitIds: this.selection, flag: 'fireAtWill', value: !u.fireAtWill }), u.fireAtWill);
-        if (sel.some((x) => x.type.tags.includes('Evade')))
-          act('↶ Skirmish', () => applyCommand(s, { type: 'toggle', unitIds: this.selection, flag: 'skirmish', value: !u.skirmish }), u.skirmish);
-      }
-      if (row.children.length) this.panel.append(row);
-      // Formation and frontage (all selected units that can take it).
-      const forms = (['line', 'column', 'square', 'shieldwall'] as Formation[]).filter((f) => sel.some((x) => formationsOf(x.type).includes(f)));
-      if (forms.length > 1) {
-        const fr = el('div', { class: 'b3-actions shape' });
-        const shape = (label: string, f: Formation | undefined, w: Frontage | undefined, on: boolean) => {
-          const b = el('button', { class: `btn small${on ? ' on' : ''}` }, label) as HTMLButtonElement;
-          b.onclick = () => {
-            const r = applyCommand(s, { type: 'shape', unitIds: this.selection, formation: f, frontage: w });
-            if (!r.ok) this.toast(r.reason, 'bad');
-          };
-          fr.append(b);
-        };
-        for (const f of forms) shape(FORMATION_LABEL[f], f, undefined, u.formation === f);
-        if (u.formation === 'line') {
-          shape('Wide', undefined, u.frontage === 'wide' ? 'normal' : 'wide', u.frontage === 'wide');
-          shape('Deep', undefined, u.frontage === 'deep' ? 'normal' : 'deep', u.frontage === 'deep');
-        }
-        this.panel.append(fr);
-        if (u.reformUntil > s.time) this.panel.append(el('div', { class: 'b3-mods' }, 'Changing formation…'));
-      }
-      if (isGen && sel.length === 1 && this.phase === 'battle') {
-        const sk = el('div', { class: 'b3-actions skills' });
-        for (const k of gen!.skills) {
-          const wait = Math.max(0, Math.ceil(k.readyAt - s.time));
-          const b = el('button', { class: `btn small gold${this.targeting?.skillId === k.id ? ' on' : ''}` }, wait ? `★ ${k.name} (${wait}s)` : `★ ${k.name}`) as HTMLButtonElement;
-          b.disabled = wait > 0;
-          b.onclick = () => this.useSkill(k.id);
-          sk.append(b);
-        }
-        this.panel.append(sk);
+      r.append(b);
+      btns.push({ b, on, why });
+    };
+    if (mine && this.phase === 'battle') {
+      const r = row();
+      act(r, 'halt', 'Halt', () => this.halt(), undefined, undefined, 'H');
+      act(r, 'brace', 'Brace', () => this.hold(), () => all((x) => x.order.kind === 'hold'), () => (group.some((x) => x.engaged.length) && group.every((x) => x.engaged.length) ? 'Units in melee cannot brace.' : null), 'B');
+      act(
+        r,
+        'run',
+        'Run',
+        () => this.toggleRun(),
+        () => all((x) => (x.order.kind === 'move' || x.order.kind === 'attack') && x.order.run),
+        () => (group.every((x) => x.order.kind !== 'move' && x.order.kind !== 'attack') ? 'Give a move or attack order first, then Run.' : !group.some((x) => canRunNow(x)) ? 'Too tired to run.' : null),
+        'R',
+      );
+      if (group.some((x) => canShoot(x.type)))
+        act(r, 'fire', 'Fire at will', () => applyCommand(s, { type: 'toggle', unitIds: this.selection, flag: 'fireAtWill', value: !group.filter((x) => canShoot(x.type)).every((x) => x.fireAtWill) }), () => all((x) => !canShoot(x.type) || x.fireAtWill));
+      if (group.some((x) => x.type.tags.includes('Evade')))
+        act(r, 'skirmish', 'Skirmish', () => applyCommand(s, { type: 'toggle', unitIds: this.selection, flag: 'skirmish', value: !group.filter((x) => x.type.tags.includes('Evade')).every((x) => x.skirmish) }), () => all((x) => !x.type.tags.includes('Evade') || x.skirmish));
+    }
+    if (mine && forms.length > 1) {
+      const r = row('shape');
+      const shape = (ico: IconName, label: string, f: Formation | undefined, w: Frontage | undefined, on: () => boolean | 'mixed') =>
+        act(
+          r,
+          ico,
+          label,
+          () => {
+            const res = applyCommand(s, { type: 'shape', unitIds: this.selection, formation: f, frontage: typeof w === 'string' ? w : undefined });
+            if (!res.ok) this.toast(res.reason, 'bad');
+          },
+          on,
+          () => (f && !group.some((x) => formationsOf(x.type).includes(f)) ? `None of these troops can form ${FORMATION_LABEL[f].toLowerCase()}.` : group.some((x) => x.engaged.length) && f === 'square' ? 'Units in melee cannot form square.' : null),
+        );
+      for (const f of forms) shape(FORMATION_ICON[f], FORMATION_LABEL[f], f, undefined, () => all((x) => x.formation === f));
+      if (u.formation === 'line') {
+        shape('wide', 'Wide', undefined, u.frontage === 'wide' ? 'normal' : 'wide', () => all((x) => x.frontage === 'wide'));
+        shape('deep', 'Deep', undefined, u.frontage === 'deep' ? 'normal' : 'deep', () => all((x) => x.frontage === 'deep'));
       }
     }
-    const more = el('button', { class: 'b3-more' }, this.moreOpen ? 'Less' : 'More') as HTMLButtonElement;
+    const more = el('button', { class: 'b3-more' }, this.moreOpen ? 'Less' : 'Stats and abilities') as HTMLButtonElement;
     more.onclick = () => {
       this.moreOpen = !this.moreOpen;
       this.panelKey = '';
@@ -1136,6 +1271,54 @@ export class BattleScreen {
         `<div>Melee ${fmt(st.melee)} · Impact ${fmt(st.impact)} · Armor ${fmt(st.armor)} · Morale ${fmt(st.morale)}${st.ranged ? ` · Ranged ${fmt(st.ranged)} (${st.range})` : ''}</div>` +
         u.type.tags.map((t) => `<div>• ${RT_TAG_TEXT[t]}</div>`).join('');
       this.panel.append(info);
+    }
+    this.panelRefs = { name, sub, order, preview, btns };
+  }
+
+  private refreshPanel(u: RtUnit, group: RtUnit[], mine: boolean): void {
+    const r = this.panelRefs;
+    if (!r) return;
+    const s = this.state;
+    const txt = (e: HTMLElement, t: string) => {
+      if (e.textContent !== t) e.textContent = t;
+    };
+    txt(r.name, group.length > 1 ? `${group.length} units selected` : u.type.name);
+    const subLine =
+      group.length > 1
+        ? `${Math.round(group.reduce((t, x) => t + x.strength, 0))} men · ${group.filter((x) => x.engaged.length).length} in melee`
+        : `${Math.round(u.strength)} men · ${COHESION_TEXT[u.cohesion]} · ${fatigueTier(u.fatigue).name}${u.formation !== 'line' ? ` · ${FORMATION_LABEL[u.formation]}` : ''}${u.engaged.length ? ' · in melee' : ''}${u.reformUntil > s.time ? ' · changing formation…' : ''}`;
+    txt(r.sub, subLine);
+    // The order and, for an attack, the deciding numbers.
+    let orderLine: string;
+    let prev = '';
+    let mods = '';
+    if (mine) {
+      const o = u.order;
+      const tgt = o.kind === 'attack' ? unitById(s, o.targetId) : undefined;
+      orderLine =
+        o.kind === 'attack' && tgt ? `Order: ${isShooter(u.type) ? 'shoot' : o.run ? 'charge' : 'attack'} ${tgt.type.name}` : o.kind === 'move' ? `Order: ${o.run ? 'run' : 'march'} to position` : o.kind === 'hold' ? 'Order: braced' : 'Order: none (standing)';
+      if (tgt && isOnMap(tgt)) {
+        const shoot = isShooter(u.type);
+        const hit = damageCalc(s, u, tgt, shoot ? 'ranged' : 'charge', 3);
+        const back = shoot ? null : damageCalc(s, tgt, u, 'counter');
+        prev = shoot ? `Volleys: ~${Math.round(hit.expected * RT.combat.volleyDamage)} each` : `Charge: deals ~${Math.round(hit.expected)}, takes ~${Math.round(back!.expected)}`;
+        mods = hit.mods.filter((m) => m.value !== 1).slice(0, 3).map((m) => `${m.label} ×${m.value.toFixed(2).replace(/\.?0+$/, '')}`).join(' · ');
+      }
+    } else orderLine = u.side === PLAYER ? '' : 'Enemy · tap one of your units, then this one, to attack it';
+    txt(r.order, orderLine);
+    const pk = `${prev}|${mods}`;
+    if (r.preview.dataset.k !== pk) {
+      r.preview.dataset.k = pk;
+      r.preview.replaceChildren(...(prev ? [el('div', { class: 'b3-preview' }, prev)] : []), ...(mods ? [el('div', { class: 'b3-mods' }, mods)] : []));
+    }
+    for (const x of r.btns) {
+      const on = x.on?.() ?? false;
+      x.b.classList.toggle('on', on === true);
+      x.b.classList.toggle('mixed', on === 'mixed');
+      x.b.setAttribute('aria-pressed', on === 'mixed' ? 'mixed' : String(on));
+      const why = x.why?.() ?? null;
+      x.b.classList.toggle('unavailable', !!why);
+      x.b.setAttribute('aria-disabled', String(!!why));
     }
   }
 
@@ -1409,11 +1592,12 @@ export class BattleScreen {
     const gu = generalUnitOf(s, PLAYER);
     const ov: OverlayState = {
       selected: this.selection,
-      showOrders: this.selection,
+      // Tactical overview: every order and every range of yours at once.
+      showOrders: this.view.overview ? this.ownUnits().filter(isFighting).map((u) => u.id) : this.selection,
       ghosts: this.ghosts,
       ghostSide: PLAYER,
-      radius: gu && (this.selection.includes(gu.id) || this.targeting) ? { unitId: gu.id, r: s.sides[PLAYER].general!.commandRadius } : null,
-      ranges: sel.filter((u) => canShoot(u.type)).map((u) => ({ unitId: u.id, r: shootRange(s, u), arcDeg: RT.combat.shootArcDeg })),
+      radius: gu && (this.selection.includes(gu.id) || this.targeting || this.view.overview) ? { unitId: gu.id, r: s.sides[PLAYER].general!.commandRadius } : null,
+      ranges: (this.view.overview ? this.ownUnits().filter(isFighting) : sel).filter((u) => canShoot(u.type)).map((u) => ({ unitId: u.id, r: shootRange(s, u), arcDeg: RT.combat.shootArcDeg })),
       pulse: this.tutorialUnits(),
       hidden: this.hiddenSet(),
       targets: this.targeting
@@ -1438,15 +1622,23 @@ export class BattleScreen {
     const lk = `${pct(lb)}|${pct(lr)}`;
     if (this.losses.dataset.k !== lk) {
       this.losses.dataset.k = lk;
-      this.losses.innerHTML =
-        `<span class="blue">You <b>${pct(lb)}</b><small>/${pct(s.sides.blue.breakpoint)}</small></span>` +
-        `<span class="red">Enemy <b>${pct(lr)}</b><small>/${pct(s.sides.red.breakpoint)}</small></span>`;
+      // The real victory rule: the share of each army lost, against where it breaks.
+      const meter = (side: Side, label: string, lost: number) =>
+        `<span class="brk ${side}" title="${label}: ${pct(lost)} lost, breaks at ${pct(s.sides[side].breakpoint)}">${label} <i><u style="width:${Math.min(100, (lost / Math.max(0.01, s.sides[side].breakpoint)) * 100).toFixed(0)}%"></u></i> <b>${pct(lost)}</b><small>/${pct(s.sides[side].breakpoint)}</small></span>`;
+      this.losses.innerHTML = `<span class="brk-lbl">Breaks at</span>${meter('blue', 'You', lb)}${meter('red', 'Enemy', lr)}`;
     }
     // Who is winning: fighting strength still in the field on each side.
+    // Enemies out of sight count at the strength you last saw (no hidden information).
+    for (const u of s.units) if (u.side !== PLAYER && this.seen(u) && isOnMap(u)) this.lastKnown.set(u.id, isRouted(u) ? 0 : u.strength * [1, 0.85, 0.6, 0][u.cohesion]!);
     const power = (side: Side) =>
       s.units
-        .filter((u) => u.side === side && isOnMap(u) && !isRouted(u))
-        .reduce((t, u) => t + u.type.stats.cost * (u.strength / 100) * [1, 0.85, 0.6, 0][u.cohesion]!, 0);
+        .filter((u) => u.side === side && !u.reserve)
+        .reduce((t, u) => {
+          if (side === PLAYER || this.seen(u)) return t + (isOnMap(u) && !isRouted(u) ? fightingValue(u) * (u.strength / 100) * [1, 0.85, 0.6, 0][u.cohesion]! : 0);
+          // Not seen: what you last knew; never seen: full strength; known lost: nothing.
+          const k = u.status !== 'active' ? 0 : (this.lastKnown.get(u.id) ?? 100);
+          return t + fightingValue(u) * (k / 100);
+        }, 0);
     const pb = power('blue');
     const pr = power('red');
     const share = pb + pr > 0 ? pb / (pb + pr) : 0.5;
@@ -1502,11 +1694,59 @@ export class BattleScreen {
         const span = c.querySelector('.st') as HTMLElement;
         if (span.textContent !== st) span.textContent = st;
         c.dataset.c = String(u.cohesion);
+        c.dataset.f = String(fatigueTier(u.fatigue).mult < 0.8 ? 2 : fatigueTier(u.fatigue).mult < 0.95 ? 1 : 0);
+        const arc = this.worstArc(u);
+        c.classList.toggle('danger', !!arc);
+        c.classList.toggle('reserve', u.reserve);
+        const ok = u.reserve || !isFighting(u) ? '' : u.order.kind === 'attack' ? (isShooter(u.type) ? 'shoot' : 'charge') : u.order.kind === 'move' ? (u.order.run ? 'run' : 'move') : u.order.kind === 'hold' ? 'brace' : '';
+        const ordEl = c.querySelector('.ord') as HTMLElement;
+        if (ordEl.dataset.k !== ok) {
+          ordEl.dataset.k = ok;
+          ordEl.innerHTML = ok ? icon(ok as IconName, 13) : '';
+        }
       }
     }
     this.renderPanel();
     this.updatePreview(alpha);
+    const gu = generalUnitOf(s, PLAYER);
+    this.objective.update(s, this.phase === 'deploy');
+    this.medallion.update(s, this.phase === 'battle', !!gu && this.selection.includes(gu.id), this.targeting?.skillId ?? null);
+    this.minimap.update((u) => this.seen(u), this.selection, this.view.footprint());
+    this.root.classList.toggle('far', this.view.dist > 70 && !this.view.overview);
+    this.checkDanger();
+    this.alerts.tick();
   }
+
+  /** Critical and high alerts that come from the situation, not from one event. */
+  private checkDanger(): void {
+    const s = this.state;
+    if (this.phase !== 'battle' || s.time < this.nextCheck) return;
+    this.nextCheck = s.time + 0.5;
+    const gu = generalUnitOf(s, PLAYER);
+    const near = gu ? s.units.some((e) => e.side !== PLAYER && isFighting(e) && this.seen(e) && dist(e, gu) < 2.5) : false;
+    if (gu && (gu.engaged.length || near)) this.alerts.push(gu.engaged.length ? 'Your general is in melee!' : 'Enemy close to your general!', 'critical', { key: 'gen', sticky: true, ico: 'flag' });
+    else this.alerts.clear('gen');
+    const lb = lostFraction(s, PLAYER);
+    const bp = s.sides[PLAYER].breakpoint;
+    if (bp > 0 && lb >= bp - 0.1 && lb < bp) this.alerts.push(`Your army is close to breaking: ${Math.round(lb * 100)}% of ${Math.round(bp * 100)}% lost.`, 'critical', { key: 'defeat', sticky: true, ico: 'broken' });
+    else this.alerts.clear('defeat');
+    for (const u of this.ownUnits()) {
+      const arc = this.worstArc(u) ?? '';
+      if (arc && this.lastArc.get(u.id) !== arc) this.alerts.push(`${u.type.name} attacked in the ${arc}!`, 'high', { key: `arc-${u.id}` });
+      this.lastArc.set(u.id, arc);
+    }
+  }
+}
+
+/** A rough fighting value from the unit's live stats (tuned enemies count as they really are). */
+function fightingValue(u: RtUnit): number {
+  const st = u.type.stats;
+  return st.melee + st.impact * 0.5 + st.ranged * 0.6 + st.armor;
+}
+
+/** Whether a unit could run now (not spent), from the sim's own fatigue rule. */
+function canRunNow(u: RtUnit): boolean {
+  return canRun(u);
 }
 
 function centroid(us: P2[]): P2 {

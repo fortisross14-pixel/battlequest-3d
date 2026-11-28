@@ -6,6 +6,7 @@ import { el } from '../ui/hud';
  * Number keys pick a petal; Esc, a tap outside or the centre button closes it.
  */
 export interface Petal {
+  /** An SVG icon (icons3d) or a short glyph. */
   icon: string;
   label: string;
   /** Shown under the label (e.g. "~12 dmg"). */
@@ -47,7 +48,7 @@ export function openBubble(host: HTMLElement, x: number, y: number, petals: Peta
     const b = el(
       'button',
       { class: `b3-petal ${p.tone ?? 'neutral'}`, style: `--x:${(Math.cos(a) * R).toFixed(1)}px;--y:${(Math.sin(a) * R).toFixed(1)}px;--i:${i}` },
-      el('span', { class: 'ico' }, p.icon),
+      icoEl(p.icon),
       el('span', { class: 'lbl' }, p.label),
       ...(p.hint ? [el('span', { class: 'hint' }, p.hint)] : []),
       el('span', { class: 'key' }, String(i + 1)),
@@ -60,7 +61,8 @@ export function openBubble(host: HTMLElement, x: number, y: number, petals: Peta
     };
     ring.append(b);
   });
-  const x0 = el('button', { class: 'b3-bubble-x', 'aria-label': 'Close' }, '✕') as HTMLButtonElement;
+  const x0 = el('button', { class: 'b3-bubble-x', 'aria-label': 'Close' }) as HTMLButtonElement;
+  x0.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>';
   x0.onclick = (e) => {
     e.stopPropagation();
     close();
@@ -90,4 +92,11 @@ export function openBubble(host: HTMLElement, x: number, y: number, petals: Peta
       return true;
     },
   };
+}
+
+function icoEl(ico: string): HTMLElement {
+  const e = el('span', { class: 'ico' });
+  if (ico.startsWith('<')) e.innerHTML = ico;
+  else e.textContent = ico;
+  return e;
 }

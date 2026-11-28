@@ -60,7 +60,7 @@ export const RT_TUTORIALS: Record<string, RtTutorialStep[]> = {
       until: 'shoot',
     },
     {
-      text: 'Select your Captain (gold) and press Hold Fast, then tap a spearmen block that will meet the chariots.',
+      text: 'Press Hold Fast on your general’s medallion (bottom left), then tap a spearmen block that will meet the chariots.',
       until: 'skill',
       units: ['pg'],
     },

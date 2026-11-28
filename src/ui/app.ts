@@ -24,6 +24,7 @@ import { RT_TUTORIALS } from '../rt/tutorials';
 import type { RtState } from '../rt/types';
 import { BattleScreen, type BattleExtras, type BattleScreenOpts } from '../ui3d/battleScreen';
 import { aftermathScreen } from './screens/aftermath';
+import { starGoals } from './screens/briefing';
 import { showStory } from '../ui3d/story';
 import { AGE_BY_ID } from '../content/campaign/ages';
 
@@ -207,6 +208,7 @@ export class App implements AppApi {
       subtitle: `${b.year} · ${AGE_BY_ID[b.age]?.name ?? ''}`,
       problem: b.problem,
       starsEarned: this.profile.battles[b.id]?.stars ?? 0,
+      rules: { holdOut: !!b.holdOut, bonus: b.bonus, goals: starGoals(b), earned: this.profile.battles[b.id]?.stars ?? 0 },
       onEnd: (s, x) => finish(s, x),
       onExit: (s, x) => {
         // Retreating is a defeat, through the rules like any other command.

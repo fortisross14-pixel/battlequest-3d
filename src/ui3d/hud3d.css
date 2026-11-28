@@ -1,0 +1,809 @@
+/*
+ * BattleQuest 3D battle HUD, Wave A ("War Room": charcoal and olive panels, aged bronze,
+ * ivory text). Layout: top bar; objective and alerts on the left; minimap and camera on the
+ * right; general medallion, selection and the troop tray along the bottom; orders panel at
+ * bottom right. Tokens are in docs/UX_PRESENTATION_3D.md. Loaded last.
+ */
+:root {
+  --wr-charcoal: #252b2b;
+  --wr-charcoal-2: #2f3634;
+  --wr-olive: #424a42;
+  --wr-bronze: #b99a5d;
+  --wr-bronze-2: #8c7443;
+  --wr-ivory: #e8dcc0;
+  --wr-ivory-soft: rgba(232, 220, 192, 0.7);
+  --wr-crimson: #8d3f38;
+  --wr-team-blue: #5d8fd6;
+  --wr-team-red: #d96a5c;
+  --wr-good: #7fb069;
+  --wr-warn: #e0a83a;
+  --wr-bad: #e0604f;
+  --wr-panel: linear-gradient(180deg, rgba(47, 54, 52, 0.95), rgba(37, 43, 43, 0.95));
+  --wr-edge: 1px solid rgba(185, 154, 93, 0.55);
+  --wr-shadow: 0 1px 0 rgba(185, 154, 93, 0.25) inset, 0 8px 22px -6px rgba(0, 0, 0, 0.55);
+  --wr-r: 10px;
+}
+
+.i3 {
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+}
+
+/* ---------- Panels share one material ---------- */
+.b3 .b3-top,
+.b3 .b3-cards,
+.b3-obj,
+.b3-mini,
+.b3-cam,
+.b3-gen,
+.b3-selbox,
+.b3 .b3-panel,
+.b3-alert,
+.b3-terrain {
+  background: var(--wr-panel);
+  border: var(--wr-edge);
+  box-shadow: var(--wr-shadow);
+  color: var(--wr-ivory);
+  border-radius: var(--wr-r);
+}
+.b3 .btn {
+  border-color: rgba(185, 154, 93, 0.6);
+}
+.b3 .b3-top .btn,
+.b3-cam .btn,
+.b3-selbox .btn,
+.b3 .b3-panel .btn,
+.b3-mini .btn {
+  background: rgba(232, 220, 192, 0.06);
+  color: var(--wr-ivory);
+  box-shadow: none;
+}
+.b3 .b3-top .btn.on,
+.b3-cam .btn.on,
+.b3 .b3-panel .btn.on {
+  background: linear-gradient(180deg, #cdb173, var(--wr-bronze-2));
+  color: var(--wr-charcoal);
+  border-color: #e2c98e;
+}
+
+/* ---------- Top bar ---------- */
+.b3 .b3-top {
+  gap: 12px;
+  padding: 4px 6px;
+}
+.b3 .b3-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.1;
+}
+.b3 .b3-title b {
+  font: italic 700 18px var(--serif);
+  color: var(--wr-ivory);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.b3 .b3-title small {
+  font: 500 12px var(--sans);
+  color: var(--wr-ivory-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.b3 .b3-balance {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 230px;
+  max-width: 340px;
+  flex: 1;
+}
+.b3 .b3-balance .lbl {
+  color: var(--wr-ivory-soft);
+}
+.b3 .b3-balance .lbl small {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.b3 .b3-balance .bar {
+  flex: none;
+  height: 12px;
+  box-shadow: 0 0 0 1px rgba(185, 154, 93, 0.6);
+}
+.b3 .b3-balance .bar em {
+  line-height: 12px;
+}
+.b3 .b3-losses {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--wr-ivory-soft);
+}
+.b3 .b3-losses .brk-lbl {
+  font: 600 10px var(--sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.b3 .b3-losses .brk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.b3 .b3-losses .brk i {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(232, 220, 192, 0.15);
+  overflow: hidden;
+}
+.b3 .b3-losses .brk u {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--wr-team-blue);
+}
+.b3 .b3-losses .brk.red u {
+  background: var(--wr-team-red);
+}
+.b3 .b3-losses .brk b {
+  color: var(--wr-ivory);
+}
+.b3 .b3-losses .brk small {
+  color: var(--wr-ivory-soft);
+}
+.b3 .b3-clock {
+  margin-left: auto;
+  color: var(--wr-ivory);
+  font-size: 18px;
+}
+.b3 .b3-clock.low {
+  color: var(--wr-bad);
+}
+.b3 .btn.b3-speed,
+.b3 .btn.b3-menu {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-grid;
+  place-items: center;
+}
+
+/* ---------- Left column: objective and alerts ---------- */
+.b3-left {
+  position: absolute;
+  top: calc(70px + var(--safe-t));
+  left: calc(8px + var(--safe-l));
+  width: min(340px, calc(100% - 240px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.b3-obj {
+  pointer-events: auto;
+  overflow: hidden;
+}
+.b3-obj-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: none;
+  background: none;
+  color: var(--wr-ivory);
+  font: 600 14px var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.b3-obj-head .main {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.b3-obj-head .i3-target {
+  color: var(--wr-bronze);
+}
+.b3-obj .pips {
+  display: inline-flex;
+  gap: 1px;
+}
+.b3-obj .pip {
+  color: rgba(232, 220, 192, 0.35);
+  line-height: 0;
+}
+.b3-obj .pip.ok,
+.b3-obj .pip.pending {
+  color: rgba(232, 220, 192, 0.65);
+}
+.b3-obj .pip.met {
+  color: #f0cc6a;
+}
+.b3-obj .pip.failed {
+  color: rgba(224, 96, 79, 0.6);
+}
+.b3-obj .pip.got {
+  filter: drop-shadow(0 0 3px rgba(240, 204, 106, 0.7));
+}
+.b3-obj-body {
+  display: none;
+  padding: 0 12px 10px;
+  font-size: 13px;
+}
+.b3-obj.open .b3-obj-body {
+  display: block;
+  border-top: 1px solid rgba(185, 154, 93, 0.3);
+  padding-top: 8px;
+}
+.b3-obj-body .row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0;
+}
+.b3-obj-body .row > span:first-child,
+.b3-obj-body .row.star > span:nth-child(2) {
+  flex: 1;
+}
+.b3-obj-body .row b {
+  font-variant-numeric: tabular-nums;
+}
+.b3-obj-body .row b.bad {
+  color: var(--wr-bad);
+}
+.b3-obj-body .row.star {
+  align-items: center;
+}
+.b3-obj-body .row.star .ico {
+  flex: none;
+  width: 46px;
+  color: rgba(232, 220, 192, 0.6);
+  line-height: 0;
+}
+.b3-obj-body .row.star small {
+  color: var(--wr-ivory-soft);
+}
+.b3-obj-body .row.star.failed {
+  opacity: 0.6;
+}
+.b3-obj-body .row.star.failed small {
+  color: var(--wr-bad);
+}
+.b3-obj-body .row.star.met .ico,
+.b3-obj-body .row.star.ok .ico {
+  color: #f0cc6a;
+}
+.b3-obj-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(232, 220, 192, 0.12);
+  overflow: hidden;
+}
+.b3-obj-bar i {
+  display: block;
+  height: 100%;
+  background: var(--wr-team-red);
+  transition: width 0.4s ease;
+}
+.b3-obj-bar.blue i {
+  background: var(--wr-team-blue);
+}
+
+.b3-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.b3-alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 6px 12px 6px 10px;
+  border-left: 4px solid var(--wr-ivory-soft);
+  font: 600 14px/1.3 var(--sans);
+  animation: alert-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+.b3-alert .n {
+  color: var(--wr-bronze);
+  font-variant-numeric: tabular-nums;
+}
+.b3-alert.good {
+  border-left-color: var(--wr-team-blue);
+}
+.b3-alert.good .i3 {
+  color: #f0cc6a;
+}
+.b3-alert.high {
+  border-left-color: var(--wr-warn);
+}
+.b3-alert.high .i3 {
+  color: var(--wr-warn);
+}
+.b3-alert.critical {
+  border-left-color: var(--wr-bad);
+  background: linear-gradient(180deg, rgba(110, 40, 34, 0.96), rgba(80, 30, 26, 0.96));
+}
+.b3-alert.critical .i3 {
+  color: #ffb3a6;
+  animation: crit 1s ease-in-out infinite;
+}
+.b3-alert.out {
+  opacity: 0;
+  transform: translateX(-12px);
+}
+.b3-alert.bump {
+  animation: bump 0.3s ease;
+}
+@keyframes alert-in {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+@keyframes bump {
+  40% {
+    transform: scale(1.04);
+  }
+}
+@keyframes crit {
+  50% {
+    opacity: 0.4;
+  }
+}
+/* The old toast column is no longer used. */
+.b3-toasts {
+  display: none;
+}
+
+/* ---------- Right column: minimap and camera ---------- */
+.b3-right {
+  position: absolute;
+  top: calc(70px + var(--safe-t));
+  right: calc(8px + var(--safe-r));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.b3-mini {
+  position: relative;
+  padding: 6px;
+  pointer-events: auto;
+}
+.b3-mini-map {
+  display: block;
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.b3-mini.folded .b3-mini-map {
+  display: none;
+}
+.b3-mini.folded {
+  display: none;
+}
+.b3-cam {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  pointer-events: auto;
+}
+.b3-cam .btn {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+/* ---------- Bottom: general, selection, tray ---------- */
+.b3 .b3-bottom {
+  align-items: flex-end;
+}
+.b3-gen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 6px;
+  pointer-events: auto;
+  flex: none;
+}
+.b3-gen.hidden {
+  display: none;
+}
+.b3-gen-face {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #3a3226;
+  color: var(--wr-ivory);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.b3-gen-face img {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+.b3-gen-face .ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+}
+.b3-gen-face .ring circle {
+  stroke: rgba(232, 220, 192, 0.18);
+  stroke-width: 3;
+}
+.b3-gen-face .ring circle.hp {
+  stroke: var(--wr-team-blue);
+  stroke-dasharray: 100 100;
+  transition: stroke-dasharray 0.4s ease;
+}
+.b3-gen.sel .b3-gen-face {
+  box-shadow: 0 0 0 3px #f0c040, 0 0 14px rgba(240, 192, 64, 0.7);
+}
+.b3-gen.danger .b3-gen-face {
+  animation: gen-danger 0.9s ease-in-out infinite;
+}
+@keyframes gen-danger {
+  50% {
+    box-shadow: 0 0 0 4px var(--wr-bad), 0 0 18px rgba(224, 96, 79, 0.8);
+  }
+}
+.b3-gen.fallen .b3-gen-face {
+  filter: grayscale(1) brightness(0.6);
+}
+.b3-gen-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.b3-gen-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+  max-width: 170px;
+}
+.b3-gen-name b {
+  font: italic 700 14px var(--serif);
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.b3-gen-name small {
+  font-size: 11px;
+  color: var(--wr-ivory-soft);
+}
+.b3-gen.danger .b3-gen-name small {
+  color: var(--wr-bad);
+  font-weight: 700;
+}
+.b3-gen-skills {
+  display: flex;
+  gap: 6px;
+}
+.b3-skill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px 0 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(185, 154, 93, 0.5);
+  background: rgba(232, 220, 192, 0.06);
+  color: var(--wr-ivory-soft);
+  font: 600 13px var(--sans);
+  cursor: pointer;
+}
+.b3-skill .cd {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin-top: -17px;
+  transform: rotate(-90deg);
+  fill: none;
+}
+.b3-skill .cd .bg {
+  stroke: rgba(232, 220, 192, 0.15);
+  stroke-width: 3;
+}
+.b3-skill .cd .fg {
+  stroke: var(--wr-bronze);
+  stroke-width: 3;
+  stroke-dasharray: 0 100;
+}
+.b3-skill > .i3 {
+  margin-left: 7px;
+  margin-right: 6px;
+}
+.b3-skill .wait {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.b3-skill.ready {
+  color: var(--wr-charcoal);
+  background: linear-gradient(180deg, #e2c98e, var(--wr-bronze));
+  border-color: #f0dca8;
+  box-shadow: 0 0 12px rgba(226, 201, 142, 0.5);
+}
+.b3-skill.ready .cd .fg {
+  stroke: var(--wr-charcoal);
+}
+.b3-skill.on {
+  outline: 2px solid #f0c040;
+  outline-offset: 2px;
+}
+.b3-skill[aria-disabled='true'] {
+  cursor: help;
+}
+
+.b3-selbox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  pointer-events: auto;
+  flex: none;
+}
+.b3 .btn.b3-all {
+  min-height: 36px;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+.b3 .b3-groups {
+  grid-template-columns: repeat(4, 36px);
+}
+.b3 .btn.b3-group {
+  min-width: 36px;
+  min-height: 36px;
+  color: var(--wr-ivory);
+  background: rgba(232, 220, 192, 0.06);
+}
+@media (pointer: coarse) {
+  .b3 .btn.b3-all,
+  .b3 .btn.b3-group {
+    min-height: 44px;
+  }
+  .b3 .b3-groups {
+    grid-template-columns: repeat(4, 44px);
+  }
+}
+
+.b3 .b3-cards {
+  min-width: 0;
+}
+.b3 .b3-card {
+  width: 64px;
+  height: 82px;
+}
+.b3 .b3-card .noart {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.b3 .b3-card .ord {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  line-height: 0;
+  padding: 2px;
+  border-radius: 4px;
+  background: rgba(37, 43, 43, 0.8);
+  color: var(--wr-ivory);
+}
+.b3 .b3-card .ord:empty {
+  display: none;
+}
+.b3 .b3-card .pips {
+  position: relative;
+  display: flex;
+  gap: 3px;
+  margin-bottom: 3px;
+}
+.b3 .b3-card .pips i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.4);
+  background: var(--wr-good);
+}
+.b3 .b3-card[data-c='1'] .pips .coh {
+  background: var(--wr-warn);
+}
+.b3 .b3-card[data-c='2'] .pips .coh,
+.b3 .b3-card[data-c='3'] .pips .coh {
+  background: var(--wr-bad);
+}
+.b3 .b3-card[data-f='1'] .pips .fat {
+  background: var(--wr-warn);
+}
+.b3 .b3-card[data-f='2'] .pips .fat {
+  background: var(--wr-bad);
+}
+.b3 .b3-card .pips .fat {
+  border-radius: 2px;
+}
+.b3 .b3-card .st {
+  top: auto;
+  bottom: 18px;
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.b3 .b3-card .st:empty {
+  display: none;
+}
+.b3 .b3-card.danger {
+  border-color: var(--wr-bad);
+  animation: gen-danger 0.9s ease-in-out infinite;
+}
+.b3 .b3-card.reserve img.art {
+  filter: grayscale(0.7) brightness(0.8);
+}
+.b3 .btn.b3-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Orders panel ---------- */
+.b3 .b3-panel {
+  bottom: calc(108px + var(--safe-b));
+  width: min(380px, calc(100% - 16px));
+}
+.b3 .b3-ph b {
+  color: var(--wr-ivory);
+  font: italic 700 16px var(--serif);
+}
+.b3 .b3-ph span,
+.b3 .b3-mods,
+.b3 .b3-info,
+.b3 .b3-more {
+  color: var(--wr-ivory-soft);
+}
+.b3 .b3-order {
+  font-size: 13px;
+  color: var(--wr-bronze);
+}
+.b3 .b3-order:empty {
+  display: none;
+}
+.b3 .b3-preview {
+  color: var(--wr-ivory);
+}
+.b3 .b3-actions .btn.b3-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.b3 .b3-actions .btn.b3-act.mixed {
+  background: linear-gradient(90deg, rgba(185, 154, 93, 0.45) 50%, rgba(232, 220, 192, 0.06) 50%);
+}
+.b3 .b3-actions .btn.b3-act.unavailable {
+  opacity: 0.45;
+  cursor: help;
+}
+
+/* ---------- Terrain chip ---------- */
+.b3-terrain {
+  position: absolute;
+  width: 260px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  pointer-events: none;
+  animation: alert-in 0.2s ease;
+}
+.b3-terrain b {
+  display: block;
+  font: italic 700 15px var(--serif);
+  color: var(--wr-bronze);
+}
+.b3-terrain.hidden {
+  display: none;
+}
+
+/* ---------- Badges: compact when zoomed out ---------- */
+.b3.far .b3-badge .hp b,
+.b3.far .b3-badge .tag:not(:empty) {
+  display: none;
+}
+.b3.far .b3-badge.sel .hp b {
+  display: block;
+}
+.b3.far .b3-badge[data-arc='flank'] .tag,
+.b3.far .b3-badge[data-arc='rear'] .tag {
+  display: block;
+}
+.b3.far .b3-badge svg {
+  transform: scale(0.82);
+}
+.b3.overview .b3-badge svg {
+  transform: scale(0.9);
+}
+
+/* ---------- Smaller screens ---------- */
+@media (max-width: 1100px) {
+  .b3 .b3-losses .brk-lbl {
+    display: none;
+  }
+  .b3-gen-name {
+    display: none;
+  }
+}
+@media (max-width: 900px), (max-height: 600px) {
+  .b3-mini-map {
+    width: 140px !important;
+    height: auto !important;
+  }
+  .b3 .b3-balance {
+    min-width: 160px;
+  }
+  .b3 .b3-losses {
+    display: none;
+  }
+  .b3-skill .nm {
+    display: none;
+  }
+  .b3 .b3-card {
+    width: 54px;
+    height: 70px;
+  }
+}
+@media (max-height: 500px) {
+  .b3-left {
+    top: calc(60px + var(--safe-t));
+  }
+  .b3-right {
+    top: calc(60px + var(--safe-t));
+  }
+  .b3-cam {
+    flex-direction: column;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .b3-alert,
+  .b3-alert.critical .i3,
+  .b3-gen.danger .b3-gen-face,
+  .b3 .b3-card.danger {
+    animation: none;
+  }
+}
