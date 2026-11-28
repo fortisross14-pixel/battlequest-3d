@@ -31,4 +31,45 @@ export const BATTLE_CONDITIONS: Record<string, Conditions> = {
   gaugamela: { time: 'morning', weather: 'clear', windDir: W, wind: 0.7 },
   // Alexander crossed in a night storm; the fight began at dawn on wet ground.
   hydaspes: { time: 'dawn', weather: 'rain', windDir: E, wind: 0.5 },
+
+  // ---------- Antiquity: optional battles ----------
+  // Pagondas attacked late in the day, after the Athenians had begun to fortify.
+  delium: { time: 'afternoon', weather: 'clear', windDir: E, wind: 0.3 },
+  mantinea418: { time: 'morning', weather: 'clear', windDir: W, wind: 0.2 },
+  // The King's army came on behind a great cloud of dust in the afternoon.
+  cunaxa: { time: 'afternoon', weather: 'clear', windDir: W, wind: 0.6 },
+  coronea: { time: 'morning', weather: 'clear', windDir: E, wind: 0.3 },
+  mantinea362: { time: 'afternoon', weather: 'clear', windDir: S, wind: 0.3 },
+  // Alexander's night march round the pass ended in an attack at first light.
+  persianGate: { time: 'dawn', weather: 'clear', windDir: N, wind: 0.5 },
+  jaxartes: { time: 'morning', weather: 'clear', windDir: W, wind: 0.6 },
+
+  // ---------- Classical Empires ----------
+  heraclea: { time: 'morning', weather: 'clear', windDir: E, wind: 0.3 },
+  bagradas: { time: 'morning', weather: 'clear', windDir: W, wind: 0.4 },
+  // A December dawn: sleet, a river crossing and mist (history brief: rain, fog of war).
+  trebia: { time: 'dawn', weather: 'rain', windDir: E, wind: 0.6 },
+  // The morning mist off the lake hid Hannibal's army (history brief: fog of war).
+  lakeTrasimene: { time: 'morning', weather: 'fog', windDir: E, wind: 0.1 },
+  // The Volturnus wind blew dust into the Roman ranks.
+  cannae: { time: 'morning', weather: 'clear', windDir: W, wind: 0.75 },
+  // Hasdrubal tried to slip away by night and was caught at dawn.
+  metaurus: { time: 'dawn', weather: 'clear', windDir: E, wind: 0.3 },
+  zama: { time: 'morning', weather: 'clear', windDir: E, wind: 0.4 },
+  cynoscephalae: { time: 'morning', weather: 'clear', windDir: S, wind: 0.4 },
+  // The fight grew out of a skirmish over water late in the afternoon.
+  pydna: { time: 'afternoon', weather: 'clear', windDir: W, wind: 0.3 },
+  bibracte: { time: 'afternoon', weather: 'clear', windDir: E, wind: 0.3 },
+  // A hot day in the open plain; the fighting went on until dusk.
+  carrhae: { time: 'afternoon', weather: 'clear', windDir: W, wind: 0.5 },
+  alesia: { time: 'afternoon', weather: 'clear', windDir: S, wind: 0.3 },
+  pharsalus: { time: 'morning', weather: 'clear', windDir: E, wind: 0.3 },
+  munda: { time: 'morning', weather: 'clear', windDir: W, wind: 0.3 },
+  // Storms on a forest track (history brief: fog of war; Cassius Dio describes heavy rain).
+  teutoburgForest: { time: 'afternoon', weather: 'rain', windDir: W, wind: 0.7 },
+  edessa: { time: 'morning', weather: 'clear', windDir: E, wind: 0.4 },
+  // Julian's men had marched since dawn when the battle began.
+  argentoratum: { time: 'afternoon', weather: 'clear', windDir: E, wind: 0.3 },
+  // A hot August afternoon; the Romans fought thirsty after a long march.
+  adrianople: { time: 'afternoon', weather: 'clear', windDir: W, wind: 0.5 },
 };

@@ -13,6 +13,8 @@
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
     "balance": "tsx scripts/balance/index.ts",
+    "balance:rt": "tsx scripts/balance/rt-campaign.ts",
+    "balance:tune": "tsx scripts/balance/rt-tune.ts",
     "visual-check": "node scripts/visual-check.mjs"
   },
   "dependencies": {

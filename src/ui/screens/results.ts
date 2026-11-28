@@ -1,3 +1,4 @@
+import { inClockTime } from '../clockText';
 import { AGES } from '../../content/campaign/battles';
 import type { CampaignBattle } from '../../content/campaign/types';
 import { ERA_UNIT_BY_ID } from '../../content/eraUnits';
@@ -72,7 +73,7 @@ export function resultsScreen(
       ? `Legendary troop earned: ${ERA_UNIT_BY_ID[r.legendary]?.name ?? r.legendary}!`
       : null,
     o.won
-      ? `Losses: ${Math.round(o.lostFraction * 100)}% of your army. Bonus (${b.bonusText.replace(/\.$/, '')}): ${o.bonusMet ? 'done' : 'missed'}.`
+      ? `Losses: ${Math.round(o.lostFraction * 100)}% of your army. Bonus (${inClockTime(b.bonusText).replace(/\.$/, '')}): ${o.bonusMet ? 'done' : 'missed'}.`
       : 'No troop cards for a defeat — win to earn them.',
   ].filter(Boolean) as string[];
   const upgrade = anyUpgradeAvailable(app.profile);

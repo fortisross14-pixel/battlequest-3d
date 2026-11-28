@@ -21,7 +21,7 @@ export class RtAi {
 
   constructor(
     readonly side: Side,
-    private cfg: { posture: Posture; attackTurn?: number },
+    private cfg: { posture: Posture; attackTurn?: number; huntGeneral?: boolean },
   ) {}
 
   private attacking(s: RtState): boolean {
@@ -130,7 +130,7 @@ export class RtAi {
   private shape(s: RtState, u: RtUnit, foes: RtUnit[]): boolean {
     const can = formationsOf(u.type);
     if (u.reformUntil > s.time) return true;
-    const cav = foes.filter((f) => isCav(f.type) && dist(f, u) < 4.5);
+    const cav = foes.filter((f) => isCav(f.type) && dist(f, u) < 3);
     const foot = foes.filter((f) => !isCav(f.type) && dist(f, u) < 3.5);
     const nearest = closest(u, foes);
     const far = !nearest || dist(nearest, u) > 7;
@@ -196,6 +196,8 @@ export class RtAi {
       if (isCav(u.type) && (hasTag(f, 'AntiCavalry') || hasTag(f, 'AntiCavalryStrong')) && arcOf(f, u) === 'front')
         score += 5;
       if (u.order.kind === 'attack' && u.order.targetId === f.id) score -= 1.5;
+      // Going for the enemy general (a ★★★ condition): fast troops ride for it.
+      if (this.cfg.huntGeneral && s.sides[f.side].general?.unitId === f.id) score -= isCav(u.type) ? 4 : 1.5;
       if (score < bs) {
         bs = score;
         best = f;

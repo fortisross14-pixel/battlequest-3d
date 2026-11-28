@@ -547,6 +547,17 @@ function endBattle(
 function checkVictory(s: RtState): void {
   if (s.result) return;
   const broken = SIDES.filter((side) => isArmyBroken(s, side));
+  // A general with enemy troops close by when the army breaks is captured in the rout.
+  for (const side of broken) {
+    const g = s.sides[side].general;
+    const gu = generalUnitOf(s, side);
+    if (!g || g.lost || !gu || !isOnMap(gu)) continue;
+    const caught = s.units.some((e) => e.side !== side && isFighting(e) && dist(e, gu) <= RT.contact.captureCells);
+    if (caught) {
+      g.lost = true;
+      s.events.push({ type: 'generalLost', side, name: g.name });
+    }
+  }
   if (broken.length) {
     endBattle(s, {
       winner: broken.length === 1 ? otherSide(broken[0]!) : null,

@@ -6,6 +6,7 @@ import {
   deploymentSquares,
 } from '../content/campaign/build';
 import { RT } from '../rt/config';
+import { applyRtTuning } from '../content/campaign/rtBalance';
 import type { ArmyChoice, CampaignBattle } from '../content/campaign/types';
 import type { Pos } from '../core/types';
 import { newlyUnlocked, type Unlocks } from '../meta/campaign';
@@ -147,6 +148,7 @@ export class App implements AppApi {
     const seed = randomSeed();
     const placement: Pos[] = defaultPlacement(b, army);
     const scenario = buildScenario(b, army, seed, placement);
+    applyRtTuning(b, scenario);
     const arrivalTurns = addReinforcements(b, scenario);
     const arrivals = Object.fromEntries(
       Object.entries(arrivalTurns).map(([id, turn]) => [id, (turn - 1) * RT.clockTurnSeconds]),

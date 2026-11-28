@@ -15,7 +15,9 @@ import {
 import { RARITY_RANK } from '../../meta/cards';
 import { rankForXp } from '../../meta/profile';
 import { el } from '../hud';
+import { RT_TUNING } from '../../content/campaign/rtBalance';
 import { troopArt } from '../art';
+import { inClockTime, turnsToClock } from '../clockText';
 import { unitIcon } from '../icons';
 import { artThumb } from './cards';
 import { generalDetails, generalHeader, troopDetails, troopHeader, withDetails } from './cards';
@@ -37,11 +39,18 @@ function infoSection(b: CampaignBattle, enemyPower: number): HTMLElement {
         'li',
         {},
         b.holdOut
-          ? `Objective: hold out until the end of turn ${b.turnLimit}.`
-          : `Objective: break the enemy army${b.enemyGeneral ? ', or bring down its general,' : ''} within ${b.turnLimit} turns.`,
+          ? `Objective: hold out until the clock runs out (${turnsToClock(b.turnLimit)}).`
+          : `Objective: break the enemy army${b.enemyGeneral ? ', or bring down its general,' : ''} within ${turnsToClock(b.turnLimit)}.`,
       ),
       el('li', {}, 'If your general falls, the battle is lost.'),
-      el('li', {}, `★★★: win losing under 30% of your army, and ${b.bonusText.toLowerCase()}`),
+      el(
+        'li',
+        {},
+        `★★★: win losing under 30% of your army, and ${inClockTime(b.bonusText).toLowerCase()}`,
+        b.bonus.kind === 'enemyGeneralLost'
+          ? el('small', {}, ' Troops close to their general when their army breaks capture him.')
+          : '',
+      ),
       el(
         'li',
         {},
@@ -141,7 +150,9 @@ function slotPicker(
 export function briefingScreen(app: AppApi, b: CampaignBattle): HTMLElement {
   const p = app.profile;
   const fixed = !!b.fixedArmy;
-  const enemyPower = armyPower(b.enemy.map((e) => ({ type: e.type, level: e.level })));
+  const enemyPower = Math.round(
+    armyPower(b.enemy.map((e) => ({ type: e.type, level: e.level }))) * (RT_TUNING[b.id]?.enemyPower ?? 1),
+  );
   // Guided builder steps (GAME_DESIGN 7.4) until the battle is first won: the army starts
   // empty so the player fills the slots and picks the general themselves.
   const guided = b.builderSteps && !p.battles[b.id]?.wins ? b.builderSteps : [];

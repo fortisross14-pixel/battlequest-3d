@@ -61,6 +61,8 @@ export const RT = {
     hitAndRunBackCells: 1.3,
     evadeCells: 2.2,
     evadeCooldown: 5,
+    /** A general with enemy troops this close (cells) when its army breaks is captured. */
+    captureCells: 2.5,
   },
   combat: {
     /** Melee damage per second = expected damage per melee phase × this (two phases a turn). */

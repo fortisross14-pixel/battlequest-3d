@@ -76,7 +76,6 @@ Milestone checklist. See section 12 of `GAME_DESIGN.md`.
 - Pacing slowed for 3–5 minute battles (AI vs AI: 2–3 minutes). Win rates and difficulty per battle are not measured yet: that is the balance phase.
 - The turn-based Pixi battle code (`src/render`, `src/ui/controller.ts`, `src/ui/hud.ts`, `src/ai`) is no longer used in play but is kept, with its tests, for its data and helpers.
 - "Hot-seat battle" on the menu now opens a quick battle against the AI on the river sandbox map.
-- Briefings still count the limit and the ★★★ condition in turns ("within 12 turns", "win by turn 10"); one turn is 30 s of the battle clock.
 
 ## BattleQuest 3D roadmap (owner, 2026-11-28)
 
@@ -108,3 +107,10 @@ Milestone checklist. See section 12 of `GAME_DESIGN.md`.
 - [x] Look: parchment-and-ink theme (`ui3d/theme3d.css`): ink header band with gold trim, rarity frames, raised buttons, menu hero of portraits, darker battle bar and card strip
 - [x] Sound (Web Audio, no files): horn, volleys, guns, cannon, clashes, routs, wind and rain, fanfare and lament; mute button in the battle bar
 - [x] BattleQuest 3D keeps its own save (`battlequest3d.profile.v1`), apart from BattleQuest's on the same site
+
+## Balance, briefings, Age 2 (2026-11-28) ✔
+- [x] Age 2: Classical Empires (12 battles + 6 optional) and 7 optional Antiquity battles, with conditions and biomes
+- [x] Briefings and results in clock time ("win within 4:00")
+- [x] Balance pass: `scripts/balance/rt-campaign.ts`, `scripts/balance/rt-tune.ts`, per-battle tuning, general capture rule; report `docs/balance/2026-11-28-rt-campaign.md`
+- [x] Plan for Ages 3–9: `docs/AGES_PLAN.md`
+
