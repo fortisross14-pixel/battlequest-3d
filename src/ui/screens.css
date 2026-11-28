@@ -1804,3 +1804,10 @@ ol.builder-tips li.done {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* BattleQuest 3D: the battle's time of day and weather on the briefing. */
+.briefing p.conditions,
+p.conditions {
+  font-size: 15px;
+  color: var(--ink-soft);
+}

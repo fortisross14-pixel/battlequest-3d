@@ -1,6 +1,7 @@
 import type { Posture } from '../ai/utility';
 import { Cohesion, otherSide, type Side } from '../core/types';
 import { angleTo, arcOf, dist, hasTag, isCav, isFighting, isRouted, isShooter, shotProblem, wrap } from './combat';
+import { sightCells } from './conditions';
 import { DEG, RT } from './config';
 import { applyCommand, generalUnitOf, inCommandRadius, skillNeedsTarget } from './sim';
 import type { P2, RtOrder, RtState, RtUnit } from './types';
@@ -30,7 +31,20 @@ export class RtAi {
     if (s.result || s.time < this.next) return;
     this.next = s.time + RT.ai.thinkSeconds;
     const mine = s.units.filter((u) => u.side === this.side && isFighting(u));
-    const foes = s.units.filter((u) => u.side !== this.side && isFighting(u));
+    // In fog the enemy only reacts to what it can see.
+    const sight = sightCells(s.conditions);
+    const all = s.units.filter((u) => u.side !== this.side && isFighting(u));
+    const foes = sight === Infinity ? all : all.filter((f) => s.units.some((m) => m.side === this.side && isFighting(m) && dist(m, f) <= sight));
+    if (!foes.length && all.length && this.attacking(s)) {
+      // Feel forward through the fog towards the enemy's side of the field.
+      const c = centroid(all);
+      for (const u of s.units) {
+        if (u.side !== this.side || !isFighting(u) || u.order.kind !== 'idle') continue;
+        const a = angleTo(u, c);
+        order(s, u, { kind: 'move', to: { x: u.x + Math.cos(a) * 2, y: u.y + Math.sin(a) * 2 }, run: false });
+      }
+      return;
+    }
     if (!foes.length) return;
     const attack = this.attacking(s);
     const gen = generalUnitOf(s, this.side);

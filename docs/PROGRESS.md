@@ -76,6 +76,7 @@ Milestone checklist. See section 12 of `GAME_DESIGN.md`.
 - Pacing slowed for 3–5 minute battles (AI vs AI: 2–3 minutes). Win rates and difficulty per battle are not measured yet: that is the balance phase.
 - The turn-based Pixi battle code (`src/render`, `src/ui/controller.ts`, `src/ui/hud.ts`, `src/ai`) is no longer used in play but is kept, with its tests, for its data and helpers.
 - "Hot-seat battle" on the menu now opens a quick battle against the AI on the river sandbox map.
+- Briefings still count the limit and the ★★★ condition in turns ("within 12 turns", "win by turn 10"); one turn is 30 s of the battle clock.
 
 ## BattleQuest 3D roadmap (owner, 2026-11-28)
 
@@ -86,10 +87,11 @@ Milestone checklist. See section 12 of `GAME_DESIGN.md`.
 - [x] Attack preview before ordering: tap an enemy once for the card, again to attack (laptop: hover to preview, right-click attacks)
 - [x] Unit info card: right-click or long-press a unit card (long-press a unit on the field with nothing selected)
 
-### Milestone 2: Light and weather
-- [ ] Time of day per battle (dawn, noon, dusk): sun angle, colour, shadows
-- [ ] Weather: clear, overcast, rain (RainPenalty, slower ground), fog (shorter sight and range), wind for smoke
-- [ ] Briefing line naming the conditions
+### Milestone 2: Light and weather ✔
+- [x] Time of day per battle (dawn, morning, midday, afternoon, dusk): sun angle and colour, long shadows at dawn and dusk, tinted sky
+- [x] Weather: clear, overcast, rain (falling rain, wet ground), fog (haze that thickens with distance); wind drifts smoke and slants the rain
+- [x] Effects: rain halves guns (RainPenalty) and slows their reload, weakens bows (×0.85), muddies open and rough ground (×0.85 speed) and mounted charges (×0.85); fog caps every range at 2.5 squares and limits what the enemy AI sees to 4.5 squares; dusk shortens ranges (×0.85); wind helps or hinders arrows and javelins (up to ×1.12 / ×0.85)
+- [x] Conditions on the briefing (with the deciding effect) and in the battle bar; weather and wind modifiers in the attack preview
 
 ### Milestone 3: Depth
 - [ ] Fatigue (running and fighting tire units; rest recovers)

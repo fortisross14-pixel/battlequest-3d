@@ -1,3 +1,4 @@
+import type { Conditions } from './conditions';
 import type {
   BattleMap,
   BattleResult,
@@ -160,6 +161,8 @@ export interface RtState {
   timeLimit: number;
   turnLimitWinner: Side | null;
   pending: PendingHit[];
+  /** Time of day and weather (they change ranges, missiles, mud and the enemy's sight). */
+  conditions: Conditions;
   result: BattleResult | null;
   rng: number;
   /** Events of the last step(s), drained by the UI. */

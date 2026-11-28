@@ -14,13 +14,15 @@ import {
   isShooter,
   canShoot,
   shotProblem,
+  shootRange,
   wrap,
   arcOf,
   type Calc,
 } from './combat';
 import { DEG, RT } from './config';
+import { CLEAR_NOON, groundFactor, reloadFactor, type Conditions } from './conditions';
 import { generateRoads } from './roads';
-import { canEnter, cellOf, elevationAt, findPath, speedAt, terrainAt } from './terrain';
+import { canEnter, cellOf, elevationAt, findPath, onRoad, speedAt, terrainAt } from './terrain';
 import type {
   Arc,
   P2,
@@ -43,7 +45,7 @@ export const dirToAngle = (d: Dir): number => ((d - 2) * Math.PI) / 4;
 
 // ---------- Creation ----------
 
-export function createRtBattle(sc: Scenario, opts: { timeLimit?: number } = {}): RtState {
+export function createRtBattle(sc: Scenario, opts: { timeLimit?: number; conditions?: Conditions } = {}): RtState {
   // The turn-based setup applies the generals' traits and builds their skill lists.
   const base = createBattleState(sc);
   const units: RtUnit[] = base.units.map((u) => ({
@@ -142,6 +144,7 @@ export function createRtBattle(sc: Scenario, opts: { timeLimit?: number } = {}):
     rng: base.rng,
     events: [],
     turningPoint: null,
+    conditions: opts.conditions ?? CLEAR_NOON,
   };
 }
 
@@ -538,7 +541,7 @@ function rotateToward(u: RtUnit, target: number, rate: number, dt: number): bool
 }
 
 function speedOf(s: RtState, u: RtUnit, run: boolean): number {
-  let v = baseSpeed(u) * speedAt(s.map, u.type, u);
+  let v = baseSpeed(u) * speedAt(s.map, u.type, u) * groundFactor(s.conditions, terrainAt(s.map, u), onRoad(s.map, Math.floor(u.x), Math.floor(u.y)));
   if (v <= 0) v = baseSpeed(u) * 0.3;
   if (run) v *= RT.movement.runMultiplier;
   if (isRouted(u)) v *= RT.movement.routMultiplier;
@@ -746,8 +749,7 @@ function moveUnit(s: RtState, u: RtUnit): void {
 }
 
 function shootRangeOf(s: RtState, u: RtUnit): number {
-  const hill = u.type.category === 'artillery' && elevationAt(s.map, u) > 0;
-  return u.type.stats.range + (hill ? RULES.combat.artilleryHillRangeBonus : 0) + 0.5;
+  return shootRange(s, u);
 }
 
 /** Skirmishers step back from melee troops closing in on them. */
@@ -1035,7 +1037,8 @@ function shooting(s: RtState): void {
     }
     if (!target) continue;
     fire(s, u, target, RT.combat.volleyDamage);
-    u.reload = RT.combat.volleySeconds * (hasTag(u, 'Reload') ? 2 : 1) * randomRange(s, 0.9, 1.1);
+    u.reload =
+      RT.combat.volleySeconds * (hasTag(u, 'Reload') ? 2 : 1) * reloadFactor(s.conditions, u.type) * randomRange(s, 0.9, 1.1);
   }
 }
 

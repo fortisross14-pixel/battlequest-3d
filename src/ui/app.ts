@@ -8,7 +8,9 @@ import { applyOutcome, evaluate } from '../meta/rewards';
 import type { SaveStore } from '../meta/saveStore';
 import { biomeFor } from '../render3d/biome';
 import type { View3D } from '../render3d/view3d';
+import { BATTLE_CONDITIONS } from '../content/campaign/conditions';
 import { RtAi } from '../rt/ai';
+import { rollConditions, type Conditions } from '../rt/conditions';
 import { toBattleState } from '../rt/convert';
 import { applyCommand, createRtBattle } from '../rt/sim';
 import { RT_TUTORIALS } from '../rt/tutorials';
@@ -134,7 +136,9 @@ export class App implements AppApi {
   deploy(b: CampaignBattle, army: ArmyChoice): void {
     const seed = randomSeed();
     const placement: Pos[] = defaultPlacement(b, army);
-    const state = createRtBattle(buildScenario(b, army, seed, placement));
+    const state = createRtBattle(buildScenario(b, army, seed, placement), {
+      conditions: BATTLE_CONDITIONS[b.id] ?? rollConditions(seed),
+    });
     const skipDeploy = !!(b.fixedArmy && b.startAt);
     // A battle pays out once: a retreat, or the end of the battle, whichever comes first.
     let finished = false;
@@ -179,10 +183,10 @@ export class App implements AppApi {
   }
 
   /** A quick skirmish on a test map (no rewards): you are blue, the AI is red. */
-  sandbox(id = 'sandbox', seed = randomSeed()): void {
+  sandbox(id = 'sandbox', seed = randomSeed(), override: Partial<Conditions> = {}): void {
     const make = BATTLES[id] ?? BATTLES.sandbox!;
     const scenario = make(seed);
-    const state = createRtBattle(scenario);
+    const state = createRtBattle(scenario, { conditions: { ...rollConditions(seed), ...override } });
     this.startBattleScreen({
       title: scenario.name,
       state,

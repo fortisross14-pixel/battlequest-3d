@@ -1,6 +1,7 @@
 import { LocalSaveStore } from './meta/saveStore';
 import { View3D } from './render3d/view3d';
 import { App } from './ui/app';
+import type { Conditions } from './rt/conditions';
 import { BATTLE_BY_ID } from './content/campaign/battles';
 
 /**
@@ -8,6 +9,7 @@ import { BATTLE_BY_ID } from './content/campaign/battles';
  * URL parameters (for testing):
  * - scenario: open a quick battle directly ("sandbox")
  * - seed: RNG seed for that battle
+ * - weather, time: force the conditions (clear|overcast|rain|fog, dawn|morning|noon|afternoon|dusk)
  */
 function start(): void {
   const host = document.getElementById('app');
@@ -19,7 +21,12 @@ function start(): void {
   const scenario = params.get('scenario');
   if (scenario) {
     const seed = params.get('seed');
-    app.sandbox(scenario, seed !== null ? Number(seed) : undefined);
+    const override: Partial<Conditions> = {};
+    const w = params.get('weather');
+    const t = params.get('time');
+    if (w) override.weather = w as Conditions['weather'];
+    if (t) override.time = t as Conditions['time'];
+    app.sandbox(scenario, seed !== null ? Number(seed) : undefined, override);
   } else {
     app.menu();
   }

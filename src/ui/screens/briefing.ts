@@ -1,3 +1,5 @@
+import { BATTLE_CONDITIONS } from '../../content/campaign/conditions';
+import { conditionsEffect, conditionsText } from '../../rt/conditions';
 import { AGES } from '../../content/campaign/battles';
 import type { ArmyChoice, BuilderStep, CampaignBattle } from '../../content/campaign/types';
 import { ERA_UNIT_BY_ID, eraUnitType } from '../../content/eraUnits';
@@ -24,6 +26,7 @@ function infoSection(b: CampaignBattle, enemyPower: number): HTMLElement {
     { class: 'briefing' },
     el('p', { class: 'year' }, `${b.year} · ${AGES.find((a) => a.id === b.age)?.name ?? ''}`),
     el('p', { class: 'problem' }, b.problem),
+    conditionsLine(b.id),
     el('p', {}, b.briefing),
     el(
       'ul',
@@ -303,4 +306,12 @@ export function briefingScreen(app: AppApi, b: CampaignBattle): HTMLElement {
     () => app.back(),
     el('div', { class: 'two-col' }, infoSection(b, enemyPower), builder),
   );
+}
+
+/** The battle's time of day and weather, with its effect (the deciding fact) when it has one. */
+function conditionsLine(id: string): HTMLElement | null {
+  const c = BATTLE_CONDITIONS[id];
+  if (!c) return null;
+  const effect = conditionsEffect(c);
+  return el('p', { class: 'conditions' }, el('b', {}, conditionsText(c)), effect ? ` — ${effect}` : '');
 }

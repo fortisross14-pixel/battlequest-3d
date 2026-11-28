@@ -2,6 +2,7 @@ import { Cohesion, type Side } from '../core/types';
 import { badgeSvg } from '../render/pictograms';
 import type { RtAi } from '../rt/ai';
 import { angleTo, canShoot, damageCalc, dist, isFighting, isOnMap, isRouted, isShooter, shootRange, wrap } from '../rt/combat';
+import { conditionsText, type Weather } from '../rt/conditions';
 import { RT } from '../rt/config';
 import {
   applyCommand,
@@ -35,6 +36,7 @@ export interface BattleScreenOpts {
   onExit: (s: RtState) => void;
 }
 
+const WEATHER_ICON: Record<Weather, string> = { clear: '☀', overcast: '☁', rain: '☔', fog: '≋' };
 const COHESION_TEXT = ['Steady', 'Disrupted', 'Fragmented', 'Routed'];
 const PLAYER: Side = 'blue';
 const LONG_PRESS = 380;
@@ -140,6 +142,8 @@ export class BattleScreen {
     const menuBtn = el('button', { class: 'btn icon b3-menu', 'aria-label': 'Battle menu' }, '≡');
     menuBtn.onclick = () => this.openMenu();
     const title = el('div', { class: 'b3-title' }, this.opts.title);
+    const c = this.state.conditions;
+    const weather = el('div', { class: 'b3-weather', title: conditionsText(c) }, `${WEATHER_ICON[c.weather]} ${conditionsText(c).split(' · ').slice(0, 2).join(' · ')}`);
     const speeds = el('div', { class: 'b3-speeds' });
     const mk = (label: string, aria: string, on: () => void) => {
       const b = el('button', { class: 'btn b3-speed', 'aria-label': aria }, label) as HTMLButtonElement;
@@ -150,7 +154,7 @@ export class BattleScreen {
     mk('❚❚', 'Pause', () => this.setPaused(!this.paused));
     mk('1×', 'Normal speed', () => this.setSpeed(1));
     mk('2×', 'Fast', () => this.setSpeed(2));
-    this.top.append(menuBtn, title, this.clock, this.losses, speeds);
+    this.top.append(menuBtn, title, weather, this.clock, this.losses, speeds);
     const bottom = el('div', { class: 'b3-bottom' });
     const all = el('button', { class: 'btn b3-all' }, 'All') as HTMLButtonElement;
     all.onclick = () => this.select(this.ownUnits().filter(isFighting).map((u) => u.id));

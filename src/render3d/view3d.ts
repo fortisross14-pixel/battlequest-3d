@@ -4,6 +4,7 @@ import type { P2, RtEvent, RtState, RtUnit } from '../rt/types';
 import { Armies } from './armies';
 import type { Biome } from './biome';
 import { Effects } from './effects';
+import { lightingFor, Rain } from './sky';
 import { buildTerrain, CELL, cellOverlay, Ground, SKIRT } from './terrain3d';
 
 export interface Ghost {
@@ -52,6 +53,9 @@ export class View3D {
   private lineCol = new Float32Array(MAX_V * 4);
   private nv = 0;
   private zone: THREE.Mesh | null = null;
+  private rain: Rain | null = null;
+  /** Fog weather: fog distances as multiples of the camera distance. */
+  private fogScale: { near: number; far: number } | null = null;
   private raycaster = new THREE.Raycaster();
   // Camera rig.
   target = new THREE.Vector3();
@@ -131,15 +135,28 @@ export class View3D {
     this.world.add(group);
     this.armies = new Armies(state, g);
     this.world.add(this.armies.group);
-    this.scene.background = new THREE.Color(biome.sky);
-    this.scene.fog = new THREE.Fog(biome.sky, 90, 260);
-    this.hemi.color.set(biome.hemiSky);
-    this.hemi.groundColor.set(biome.hemiGround);
-    this.sun.color.set(biome.sun);
+    const L = lightingFor(biome, state.conditions);
+    this.scene.background = L.sky;
+    this.scene.fog = new THREE.Fog(L.sky, L.fogNear, L.fogFar);
+    this.hemi.color.copy(L.hemiSky);
+    this.hemi.groundColor.copy(L.hemiGround);
+    this.hemi.intensity = L.hemiIntensity;
+    this.sun.color.copy(L.sunColor);
+    this.sun.intensity = L.sunIntensity;
+    ((ground.material as THREE.MeshLambertMaterial).color).setScalar(L.groundTint);
     const cx = (g.w * CELL) / 2;
     const cz = (g.h * CELL) / 2;
-    this.sun.position.set(cx - 70, 55, cz + 30);
+    this.sun.position.set(cx + L.sunDir.x * 90, L.sunDir.y * 90, cz + L.sunDir.z * 90);
     this.sun.target.position.set(cx, 0, cz);
+    // Weather in the air.
+    const c = state.conditions;
+    const wind = { x: Math.cos(c.windDir) * c.wind, z: Math.sin(c.windDir) * c.wind };
+    this.effects.setWind(wind.x, wind.z);
+    this.fogScale = c.weather === 'fog' ? { near: 0.55, far: 1.5 } : null;
+    if (c.weather === 'rain') {
+      this.rain = new Rain(matchMedia('(pointer: coarse)').matches ? 1400 : 2600, wind);
+      this.scene.add(this.rain.mesh);
+    }
     const sc = this.sun.shadow.camera;
     const half = (Math.max(g.w, g.h) * CELL) / 2 + 12;
     sc.left = -half;
@@ -162,6 +179,11 @@ export class View3D {
     }
     this.armies?.dispose();
     this.armies = null;
+    if (this.rain) {
+      this.scene.remove(this.rain.mesh);
+      this.rain.mesh.geometry.dispose();
+      this.rain = null;
+    }
     this.ground = null;
     this.groundMesh = null;
     this.showZone(null);
@@ -360,6 +382,11 @@ export class View3D {
       this.overlays(state, alpha, now, ov);
     }
     this.effects.update(now);
+    this.rain?.update(new THREE.Vector3(this.cur.x, 0, this.cur.z), now);
+    if (this.fogScale && this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.near = this.cur.dist * this.fogScale.near;
+      this.scene.fog.far = this.cur.dist * this.fogScale.far;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 

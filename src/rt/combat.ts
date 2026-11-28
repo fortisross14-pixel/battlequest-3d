@@ -1,5 +1,6 @@
 import { RULES } from '../core/config';
 import { Cohesion, type UnitType } from '../core/types';
+import { impactFactor, rangeCap, rangedMods, rangeFactor } from './conditions';
 import { DEG, RT } from './config';
 import { elevationAt, terrainAt } from './terrain';
 import type { Arc, P2, RtState, RtUnit } from './types';
@@ -80,7 +81,8 @@ export function isShooter(t: UnitType): boolean {
 
 export function shootRange(state: RtState, u: RtUnit): number {
   const hill = u.type.category === 'artillery' && elevationAt(state.map, u) > 0;
-  return u.type.stats.range + (hill ? C.artilleryHillRangeBonus : 0) + 0.5;
+  const r = (u.type.stats.range + (hill ? C.artilleryHillRangeBonus : 0)) * rangeFactor(state.conditions) + 0.5;
+  return Math.min(r, rangeCap(state.conditions));
 }
 
 export function flankBoost(state: RtState, side: RtUnit['side']): number {
@@ -181,6 +183,9 @@ export function damageCalc(
   if (role === 'charge' && hasTag(att, 'Scythed') && def.type.category === 'infantry')
     mods.push({ label: 'Scythed wheels', value: C.scythed });
   if (elevationAt(state.map, att) > elevationAt(state.map, def)) mods.push({ label: 'Uphill', value: C.uphill });
+  if (role === 'ranged') mods.push(...rangedMods(state.conditions, att.type, angleTo(att, def)));
+  if (role === 'charge' && impactFactor(state.conditions, att.type) !== 1)
+    mods.push({ label: 'Mud', value: impactFactor(state.conditions, att.type) });
   if (role === 'ranged' && RULES.terrain[terrainAt(state.map, def)].cover)
     mods.push({ label: 'Target in cover', value: C.coverVsRanged });
   if (def.bracing) mods.push({ label: 'Target braced', value: C.bracing });

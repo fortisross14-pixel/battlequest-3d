@@ -38,6 +38,12 @@ export class Effects {
   private balls: THREE.InstancedMesh;
   private smoke: THREE.InstancedMesh;
   private dust: THREE.InstancedMesh;
+  private wind = { x: 0, z: 0 };
+
+  /** Smoke and dust drift with the wind (world units per second at full strength). */
+  setWind(x: number, z: number): void {
+    this.wind = { x: x * 2.2, z: z * 2.2 };
+  }
 
   constructor() {
     const arrowGeo = new THREE.BoxGeometry(0.5, 0.025, 0.025);
@@ -112,6 +118,8 @@ export class Effects {
       const s = p.size * (0.4 + t * 1.4) * (1 - t * 0.3);
       tmpV.copy(p.at);
       tmpV.y += t * p.rise;
+      tmpV.x += this.wind.x * (now - p.start);
+      tmpV.z += this.wind.z * (now - p.start);
       tmpS.setScalar(Math.max(0.01, s * (1 - t * t)));
       tmpM.compose(tmpV, tmpQ.setFromAxisAngle(X, t * 2), tmpS);
       if (p.pool === 'smoke') this.smoke.setMatrixAt(ns++, tmpM);

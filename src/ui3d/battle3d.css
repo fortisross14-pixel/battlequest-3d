@@ -454,3 +454,14 @@ canvas.view3d.hidden {
 .b3-info.hidden {
   display: none;
 }
+
+.b3-weather {
+  font-size: 14px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .b3-weather {
+    display: none;
+  }
+}
