@@ -1,0 +1,33 @@
+dist
+node_modules
+package-lock.json
+docs
+
+# Third-party skills, kept byte-identical to upstream
+.claude/skills/pixijs-rendering
+.claude/skills/game-feel
+.claude/skills/game-ui-ux
+.claude/skills/input-systems
+.claude/skills/camera-systems
+.claude/skills/game-ai
+.claude/skills/ai-behavior-trees-utility-ai
+.claude/skills/level-design
+.claude/skills/save-systems
+.claude/skills/performance-optimization
+
+# History briefs, kept as delivered by the history agent
+docs/history/age-*.md
+.claude/skills/gsap-core
+.claude/skills/gsap-timeline
+.claude/skills/gsap-plugins
+.claude/skills/gsap-performance
+.claude/skills/gsap-utils
+.claude/skills/emil-design-eng
+.claude/skills/animate
+.claude/skills/choreograph
+.claude/skills/review-animations
+.claude/skills/animation-performance
+.claude/skills/apple-design
+.claude/skills/mobile-native
+.claude/skills/animation-vocabulary
+.claude/skills/find-animation-opportunities
