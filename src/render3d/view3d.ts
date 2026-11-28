@@ -403,6 +403,16 @@ export class View3D {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** A picture of the field as it is now (the victory banner), or null if the canvas can't. */
+  snapshot(): string | null {
+    try {
+      this.renderer.render(this.scene, this.camera);
+      return this.canvas.toDataURL('image/jpeg', 0.82);
+    } catch {
+      return null;
+    }
+  }
+
   // ---------- Overlays ----------
 
   private overlays(state: RtState, alpha: number, now: number, ov: OverlayState): void {

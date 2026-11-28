@@ -10,6 +10,9 @@ export function rtSummary(s: RtState): BattleSummary {
       side: u.side,
       name: u.type.name,
       lost: Math.max(0, Math.round(u.startStrength - u.strength)),
+      typeId: u.type.id,
+      start: Math.round(u.startStrength),
+      end: Math.max(0, Math.round(u.strength)),
       fate:
         u.status === 'destroyed'
           ? 'destroyed'

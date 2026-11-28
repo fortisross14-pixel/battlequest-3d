@@ -93,8 +93,9 @@ const megiddo: CampaignBattle = {
     ],
     general: { id: 'bronzeAgeCaptain', rank: 1 },
   },
-  bonus: { kind: 'winByTurn', turn: 6 },
-  bonusText: 'Win by the end of turn 6.',
+  // Owner 2026-11-28: ★★★ should take some effort (win within 2:00).
+  bonus: { kind: 'winByTurn', turn: 4 },
+  bonusText: 'Win by the end of turn 4.',
 };
 
 /*
@@ -166,10 +167,11 @@ const kadesh: CampaignBattle = {
     ],
     general: { id: 'bronzeAgeCaptain', rank: 1 },
   },
-  bonus: { kind: 'noUnitLost' },
+  // Owner 2026-11-28: ★★★ is a challenge here (no unit lost was always met in real time).
+  bonus: { kind: 'winByTurn', turn: 4 },
   tutorial: KADESH_TUTORIAL,
   builderSteps: KADESH_BUILDER_STEPS,
-  bonusText: 'Lose no unit (none routed or destroyed).',
+  bonusText: 'Win by the end of turn 4.',
 };
 
 export const CAMPAIGN: CampaignBattle[] = [

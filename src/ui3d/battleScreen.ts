@@ -40,8 +40,24 @@ export interface BattleScreenOpts {
   /** Title card lines: "490 BC · Antiquity" and the tactical problem. */
   subtitle?: string;
   problem?: string;
-  onEnd: (s: RtState) => void;
-  onExit: (s: RtState) => void;
+  /** Stars already earned here (the title card shows them). */
+  starsEarned?: number;
+  onEnd: (s: RtState, extra: BattleExtras) => void;
+  onExit: (s: RtState, extra: BattleExtras) => void;
+}
+
+/** What the battle screen saw, for the aftermath screens. */
+export interface BattleStats {
+  skills: { side: Side; name: string }[];
+  /** Flank and rear charges landed, per side. */
+  flankCharges: Record<Side, number>;
+  charges: Record<Side, number>;
+  volleys: Record<Side, number>;
+}
+export interface BattleExtras {
+  stats: BattleStats;
+  /** The field at the end of the battle (JPEG data URL). */
+  snapshot: string | null;
 }
 
 const WEATHER_ICON: Record<Weather, string> = { clear: '☀', overcast: '☁', rain: '☔', fog: '≋' };
@@ -122,6 +138,14 @@ export class BattleScreen {
   private previewKey = '';
   private infoOpen: HTMLElement | null = null;
   private endTimer = 0;
+  private stats: BattleStats = {
+    skills: [],
+    flankCharges: { blue: 0, red: 0 },
+    charges: { blue: 0, red: 0 },
+    volleys: { blue: 0, red: 0 },
+  };
+  private shot: string | null = null;
+  private extras = (): BattleExtras => ({ stats: this.stats, snapshot: this.shot ?? this.view.snapshot() });
 
   constructor(
     private view: View3D,
@@ -145,20 +169,34 @@ export class BattleScreen {
     if (this.phase === 'battle') sound.horn();
   }
 
-  /** The title card: battle, year and conditions, the problem; it fades out by itself. */
+  /**
+   * The title card (owner 2026-11-28: no box of text): letterbox bars close in, the name
+   * spreads out in gold, the year and the stars already earned follow; then it all lifts away.
+   */
   private intro(): void {
-    const c = this.state.conditions;
+    const earned = this.opts.starsEarned ?? 0;
     const card = el(
       'div',
-      { class: 'b3-intro' },
-      el('h1', {}, this.opts.title),
-      el('p', { class: 'sub' }, [this.opts.subtitle, conditionsText(c)].filter(Boolean).join(' · ')),
-      ...(this.opts.problem ? [el('p', { class: 'problem' }, this.opts.problem)] : []),
+      { class: 'b3-cine' },
+      el('i', { class: 'bar top' }),
+      el('i', { class: 'bar bottom' }),
+      el(
+        'div',
+        { class: 'b3-cine-text' },
+        el('small', { class: 'kicker' }, 'The battle of'),
+        el('h1', {}, this.opts.title),
+        el('p', { class: 'sub' }, this.opts.subtitle ?? ''),
+        el(
+          'div',
+          { class: 'cine-stars', 'aria-label': `${earned} of 3 stars` },
+          ...[0, 1, 2].map((i) => el('span', { class: i < earned ? 'got' : '', style: `--i:${i}` }, '★')),
+        ),
+      ),
     );
     this.root.append(card);
     requestAnimationFrame(() => card.classList.add('in'));
     const done = () => {
-      if (!card.isConnected) return;
+      if (!card.isConnected || card.classList.contains('out')) return;
       card.classList.remove('in');
       card.classList.add('out');
       window.setTimeout(() => {
@@ -167,10 +205,10 @@ export class BattleScreen {
         if (this.phase === 'deploy')
           this.say('Deployment: tap a unit, then tap inside the blue zone to place it. Hold and drag to set its facing.');
         else this.showTutorial();
-      }, 600);
+      }, 700);
     };
     card.addEventListener('pointerdown', done);
-    window.setTimeout(done, 3400);
+    window.setTimeout(done, 3200);
   }
 
   /** The end: the result and why, while the camera slowly circles the field. */
@@ -364,7 +402,7 @@ export class BattleScreen {
 
   private exit(): void {
     this.phase = 'over';
-    this.opts.onExit(this.state);
+    this.opts.onExit(this.state, this.extras());
   }
 
   private startBattle(): void {
@@ -1256,6 +1294,7 @@ export class BattleScreen {
           this.toast(`${this.name(e.unitId)} rallied.`, unitById(this.state, e.unitId)?.side === PLAYER ? 'good' : 'info');
           break;
         case 'skill':
+          this.stats.skills.push({ side: e.side, name: e.name });
           this.toast(`${e.side === PLAYER ? 'Your' : 'Enemy'} general: ${e.name}!`, e.side === PLAYER ? 'good' : 'info');
           if (e.side === PLAYER) {
             this.tutorialEvent('skill', []);
@@ -1285,6 +1324,13 @@ export class BattleScreen {
         case 'charge': {
           sound.clash();
           {
+            const side = unitById(this.state, e.unitId)?.side;
+            if (side) {
+              this.stats.charges[side]++;
+              if (e.arc !== 'front') this.stats.flankCharges[side]++;
+            }
+          }
+          {
             const t = unitById(this.state, e.targetId);
             if (t && e.arc !== 'front') this.floatText(t, e.arc === 'rear' ? 'REAR CHARGE!' : 'FLANK CHARGE!', `arc ${e.arc}`);
             else if (t) this.floatText(t, 'CHARGE', 'arc front');
@@ -1296,7 +1342,10 @@ export class BattleScreen {
           }
           break;
         }
-        case 'shot':
+        case 'shot': {
+          const side = unitById(this.state, e.unitId)?.side;
+          if (side) this.stats.volleys[side]++;
+        }
           if (e.kind === 'bullet') sound.gun();
           else if (e.kind === 'ball') sound.cannon();
           else sound.volley();
@@ -1307,7 +1356,11 @@ export class BattleScreen {
           break;
         case 'ended':
           this.phase = 'over';
-          this.endTimer = window.setTimeout(() => this.opts.onEnd(this.state), 3600);
+          this.endTimer = window.setTimeout(() => {
+            // The picture is taken before the result card: the card is HTML, off the canvas.
+            this.shot = this.view.snapshot();
+            this.opts.onEnd(this.state, this.extras());
+          }, 3600);
           this.ending(e.result.winner, e.result.reason);
           break;
       }

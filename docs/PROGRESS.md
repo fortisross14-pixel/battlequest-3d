@@ -122,3 +122,11 @@ Milestone checklist. See section 12 of `GAME_DESIGN.md`.
 - [x] Command bubble, box select, bigger health bars, balance bar, flank and rear call-outs
 - [x] Menu revamp: headers, entrance motion, tiles, timeline cards, even card grids, shop pack art
 
+
+## Menus and flow polish (2026-11-28) ✔
+- [x] Campaign maps per age (themed campaigns, hidden locked battles, unlock animation)
+- [x] Uniform troop and general cards; new slot picker
+- [x] Briefing in two steps (Battle background, Choose your army)
+- [x] Cinematic battle title card
+- [x] Victory → Battle stats → Rewards (pack opening)
+- [x] Dawn of War ★★★ made a challenge

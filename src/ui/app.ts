@@ -22,7 +22,8 @@ import { toBattleState } from '../rt/convert';
 import { applyCommand, createRtBattle } from '../rt/sim';
 import { RT_TUTORIALS } from '../rt/tutorials';
 import type { RtState } from '../rt/types';
-import { BattleScreen, type BattleScreenOpts } from '../ui3d/battleScreen';
+import { BattleScreen, type BattleExtras, type BattleScreenOpts } from '../ui3d/battleScreen';
+import { aftermathScreen } from './screens/aftermath';
 import { showStory } from '../ui3d/story';
 import { AGE_BY_ID } from '../content/campaign/ages';
 
@@ -34,7 +35,6 @@ import {
   ageMapScreen,
   timelineScreen,
   menuScreen,
-  resultsScreen,
   rosterScreen,
   shopScreen,
   type AppApi,
@@ -124,8 +124,8 @@ export class App implements AppApi {
     this.ageMap(b.age, unlocks);
   }
 
-  briefing(b: CampaignBattle): void {
-    this.go(`briefing-${b.id}`, () => briefingScreen(this, b));
+  briefing(b: CampaignBattle, step: 1 | 2 = 1): void {
+    this.go(`briefing-${b.id}`, () => briefingScreen(this, b, step));
   }
 
   shop(): void {
@@ -170,7 +170,7 @@ export class App implements AppApi {
     const skipDeploy = !!(b.fixedArmy && b.startAt);
     // A battle pays out once: a retreat, or the end of the battle, whichever comes first.
     let finished = false;
-    const finish = (final: RtState) => {
+    const finish = (final: RtState, extras: BattleExtras) => {
       if (finished) return;
       finished = true;
       const snapshot = toBattleState(final);
@@ -183,7 +183,17 @@ export class App implements AppApi {
       this.save();
       const unlocks = newlyUnlocked(before, this.profile);
       this.show(
-        resultsScreen(this, b, outcome, rewards, rtSummary(final), unlocks, () => this.briefing(b)),
+        aftermathScreen(this, {
+          b,
+          o: outcome,
+          r: rewards,
+          summary: rtSummary(final),
+          unlocks,
+          extras,
+          reason: final.result?.reason ?? null,
+          seconds: final.time,
+          retry: () => this.briefing(b, 2),
+        }),
       );
     };
     this.startBattleScreen({
@@ -196,11 +206,12 @@ export class App implements AppApi {
       tutorial: !this.profile.battles[b.id]?.wins ? RT_TUTORIALS[b.id] : undefined,
       subtitle: `${b.year} · ${AGE_BY_ID[b.age]?.name ?? ''}`,
       problem: b.problem,
-      onEnd: (s) => finish(s),
-      onExit: (s) => {
+      starsEarned: this.profile.battles[b.id]?.stars ?? 0,
+      onEnd: (s, x) => finish(s, x),
+      onExit: (s, x) => {
         // Retreating is a defeat, through the rules like any other command.
         if (!s.result) applyCommand(s, { type: 'concede', side: 'blue' });
-        finish(s);
+        finish(s, x);
       },
     });
   }

@@ -18,7 +18,7 @@ export interface AppApi {
   ageMap(ageId: number, unlocks?: Unlocks): void;
   /** After a battle: back to its age map, with the new unlocks. */
   afterBattle(b: CampaignBattle, unlocks: Unlocks): void;
-  briefing(b: CampaignBattle): void;
+  briefing(b: CampaignBattle, step?: 1 | 2): void;
   deploy(b: CampaignBattle, army: ArmyChoice): void;
   shop(): void;
   roster(tab?: 'troops' | 'generals'): void;

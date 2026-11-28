@@ -136,6 +136,33 @@ class Sound {
     [220, 207.7, 174.6].forEach((f, i) => this.tone(f, 0.9, { type: 'triangle', gain: 0.12, at: i * 0.55 }));
   }
 
+  /** A heavy seal or star landing. */
+  stamp(): void {
+    if (!this.ctx || this.muted) return;
+    this.burst({ type: 'lowpass', freq: 500, to: 80, gain: 0.5, dur: 0.35 });
+    this.tone(98, 0.3, { type: 'triangle', gain: 0.18 });
+  }
+
+  /** A bright chime (a card turning, a coin). */
+  chime(pitch = 1): void {
+    if (!this.ctx || this.muted) return;
+    this.tone(880 * pitch, 0.5, { type: 'sine', gain: 0.08 });
+    this.tone(1320 * pitch, 0.4, { type: 'sine', gain: 0.05, at: 0.04 });
+  }
+
+  /** Air moving (a page, a card flying). */
+  whoosh(): void {
+    if (!this.ctx || this.muted) return;
+    this.burst({ type: 'bandpass', freq: 600, to: 2400, q: 0.8, gain: 0.1, dur: 0.35 });
+  }
+
+  /** The pack bursting open. */
+  burstOpen(): void {
+    if (!this.ctx || this.muted) return;
+    this.burst({ type: 'lowpass', freq: 1400, to: 90, gain: 0.55, dur: 0.7 });
+    [523.3, 659.3, 784, 1046.5].forEach((f, i) => this.tone(f, 0.6, { type: 'triangle', gain: 0.06, at: 0.08 + i * 0.07 }));
+  }
+
   /** Wind under the battle, and rain if it rains. */
   startAmbient(rain: boolean, wind: number): void {
     this.stopAmbient();

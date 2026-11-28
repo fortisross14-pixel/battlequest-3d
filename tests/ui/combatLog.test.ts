@@ -96,7 +96,8 @@ describe('objective chip', () => {
     expect(objectiveText(b, s)).toBe('Break the enemy · 4 turns left');
     expect(bonusStatus(b, s)).toBe('failed');
 
-    const k = BATTLE_BY_ID.kadesh!; // break the army; bonus: lose no unit
+    // Break the army; bonus: lose no unit (Kadesh's own bonus is now a time limit).
+    const k = { ...BATTLE_BY_ID.kadesh!, bonus: { kind: 'noUnitLost' as const } };
     const ks = structuredClone(startBattle(buildScenario(k, k.testArmy, 1)));
     expect(objectiveText(k, ks)).toBe('Break the enemy · 12 turns left');
     expect(objectiveText({ ...k, holdOut: 'player' }, ks)).toBe('Hold out · 12 turns left');

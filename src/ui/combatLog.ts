@@ -182,6 +182,10 @@ export interface UnitSummary {
   name: string;
   lost: number;
   fate: 'fighting' | 'routed' | 'destroyed' | 'fled';
+  /** BattleQuest 3D aftermath: troop id and strength at the start and end. */
+  typeId?: string;
+  start?: number;
+  end?: number;
 }
 
 export interface BattleSummary {

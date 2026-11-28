@@ -17,7 +17,10 @@ export interface RtTuning {
 }
 
 export const RT_TUNING: Record<string, RtTuning> = {
-  // Tutorials (Megiddo, Kadesh) stay as they are: meant to be almost impossible to lose.
+  // Tutorials: still almost impossible to lose, but ★★★ (win within 2:00) takes good play:
+  // the stand-in earns it about 45% of the time at Megiddo, 40% at Kadesh (owner 2026-11-28).
+  megiddo: { enemyPower: 1.2 },
+  kadesh: { enemyPower: 2 },
   qarqar: { enemyPower: 1.93 },
   marathon: { enemyPower: 2.2 },
   thermopylae: { enemyPower: 1.56 },
