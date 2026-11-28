@@ -2,6 +2,7 @@ import { RULES } from '../core/config';
 import { Cohesion, type UnitType } from '../core/types';
 import { impactFactor, rangeCap, rangedMods, rangeFactor } from './conditions';
 import { DEG, RT } from './config';
+import { DEPTH, fatigueTier, formationRules, frontageRules } from './depth';
 import { elevationAt, terrainAt } from './terrain';
 import type { Arc, P2, RtState, RtUnit } from './types';
 
@@ -35,7 +36,7 @@ export function isCav(t: UnitType): boolean {
 }
 
 export function isOnMap(u: RtUnit): boolean {
-  return u.status === 'active';
+  return u.status === 'active' && !u.reserve;
 }
 
 export function isRouted(u: RtUnit): boolean {
@@ -63,6 +64,8 @@ export function angleTo(a: P2, b: P2): number {
 
 /** Where `from` stands relative to `u`'s facing. */
 export function arcOf(u: RtUnit, from: P2): Arc {
+  // A square has no flanks.
+  if (u.formation === 'square') return 'front';
   const d = Math.abs(wrap(angleTo(u, from) - u.angle)) / DEG;
   if (d <= RT.combat.frontArcDeg) return 'front';
   if (d <= RT.combat.flankArcDeg) return 'flank';
@@ -190,6 +193,23 @@ export function damageCalc(
     mods.push({ label: 'Target in cover', value: C.coverVsRanged });
   if (def.bracing) mods.push({ label: 'Target braced', value: C.bracing });
   if (def.holdFast !== 1) mods.push({ label: 'Target holds fast', value: def.holdFast });
+  // Fatigue, formation and frontage (Milestone 3).
+  const tired = fatigueTier(att.fatigue);
+  if (tired.mult !== 1 && role !== 'ranged') mods.push({ label: tired.name, value: tired.mult });
+  const af = formationRules(att);
+  if (role === 'ranged' && af.ranged !== 1) mods.push({ label: att.formation === 'column' ? 'In column' : 'In square', value: af.ranged });
+  if (role !== 'ranged' && af.melee !== 1) mods.push({ label: att.formation === 'column' ? 'In column' : 'In square', value: af.melee });
+  const fr = frontageRules(att);
+  if (role !== 'ranged' && fr.melee !== 1) mods.push({ label: att.frontage === 'wide' ? 'Wide frontage' : 'Deep files', value: fr.melee });
+  if (att.reformUntil > state.time && role !== 'ranged') mods.push({ label: 'Changing formation', value: 0.8 });
+  const df = formationRules(def);
+  if (role === 'ranged' && df.rangedTaken !== 1) mods.push({ label: 'Target in square', value: df.rangedTaken });
+  if (role !== 'ranged' && arc !== 'front') {
+    const taken = df.flankTaken * frontageRules(def).flankTaken;
+    if (taken !== 1) mods.push({ label: def.formation === 'column' ? 'Column caught' : 'Thin line', value: taken });
+  }
+  if (role !== 'ranged' && def.formation === 'square' && isCav(att.type))
+    mods.push({ label: 'Cavalry vs square', value: DEPTH.formation.squareVsCavalry });
   const coh = effCohesion(state, att);
   if (coh === Cohesion.Disrupted) mods.push({ label: 'Disrupted', value: C.disrupted });
   if (coh >= Cohesion.Fragmented) mods.push({ label: 'Fragmented', value: C.fragmented });
@@ -226,6 +246,7 @@ export function shotProblem(state: RtState, u: RtUnit, t: RtUnit): string | null
   if (!canShoot(u.type)) return 'No missile weapons.';
   if (!isOnMap(t) || t.side === u.side) return 'Not a target.';
   if (u.engaged.length) return 'In melee.';
+  if (!state.visible[u.side].includes(t.id)) return 'Not seen.';
   if (dist(u, t) > shootRange(state, u)) return 'Out of range.';
   if (Math.abs(wrap(angleTo(u, t) - u.angle)) > RT.combat.shootArcDeg * DEG) return 'Not in front.';
   if (!lineOfSight(state, u, t)) return 'No line of sight.';

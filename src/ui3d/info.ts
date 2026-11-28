@@ -3,6 +3,7 @@ import { GENERAL_BY_ID } from '../content/generals';
 import { badgeSvg } from '../render/pictograms';
 import { canShoot, damageCalc, dist, isShooter, shotProblem, shootRange } from '../rt/combat';
 import { RT } from '../rt/config';
+import { fatigueTier } from '../rt/depth';
 import { baseSpeed } from '../rt/sim';
 import { terrainSpeed } from '../rt/terrain';
 import type { RtState, RtUnit } from '../rt/types';
@@ -85,7 +86,7 @@ export function infoCard(s: RtState, u: RtUnit, onClose: () => void): HTMLElemen
   const card = el('div', { class: 'b3-dialog b3-unitcard' });
   const st = u.type.stats;
   const head = el('div', { class: 'b3-ph' });
-  head.innerHTML = `${badgeSvg(u.type.symbol, u.side, 44, u.type.level ?? 1)}<div><b>${u.type.name}</b><span>${u.side === 'blue' ? 'Your troops' : 'Enemy'} · ${Math.round(u.strength)} men · ${COHESION[u.cohesion]}</span></div>`;
+  head.innerHTML = `${badgeSvg(u.type.symbol, u.side, 44, u.type.level ?? 1)}<div><b>${u.type.name}</b><span>${u.side === 'blue' ? 'Your troops' : 'Enemy'} · ${Math.round(u.strength)} men · ${COHESION[u.cohesion]} · ${fatigueTier(u.fatigue).name} · ${u.formation}</span></div>`;
   const grid = el('div', { class: 'b3-stats' });
   const cells: [string, string][] = [
     ['Melee', n1(st.melee)],

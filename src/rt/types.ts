@@ -1,3 +1,4 @@
+import type { Formation, Frontage } from './depth';
 import type { Conditions } from './conditions';
 import type {
   BattleMap,
@@ -89,6 +90,19 @@ export interface RtUnit {
   routedAt: number;
   /** Time of its last charge impact (for the renderer). */
   impactAt: number;
+  /** 0 fresh – 100 spent (DEPTH.fatigue). */
+  fatigue: number;
+  formation: Formation;
+  frontage: Frontage;
+  /** Changing formation until this time: it cannot move and fights at a disadvantage. */
+  reformUntil: number;
+  /** A reinforcement not yet on the field; it arrives at `arriveAt` at its own position. */
+  reserve: boolean;
+  arriveAt: number;
+  /** Seen by the enemy until this time even if out of sight (it shot or charged). */
+  revealedUntil: number;
+  /** When the enemy started seeing it (for surprise charges); -1 = unseen. */
+  seenSince: number;
 }
 
 export interface RtSkill {
@@ -144,6 +158,8 @@ export type RtEvent =
   | { type: 'stampede'; unitId: string }
   | { type: 'skill'; side: Side; unitId: string; name: string; targetId?: string }
   | { type: 'generalLost'; side: Side; name: string }
+  | { type: 'arrived'; unitId: string }
+  | { type: 'surprise'; unitId: string; targetId: string }
   | { type: 'ended'; result: BattleResult };
 
 export interface RtState {
@@ -169,6 +185,9 @@ export interface RtState {
   events: RtEvent[];
   /** First rout of the battle, for the results screen. */
   turningPoint: string | null;
+  /** Enemy unit ids each side can see right now (line of sight). */
+  visible: Record<Side, string[]>;
+  nextSight: number;
 }
 
 export type RtCommand =
@@ -178,6 +197,7 @@ export type RtCommand =
   | { type: 'toggle'; unitIds: string[]; flag: 'fireAtWill' | 'skirmish' | 'run'; value: boolean }
   | { type: 'skill'; side: Side; skillId: string; targetId?: string }
   | { type: 'concede'; side: Side }
+  | { type: 'shape'; unitIds: string[]; formation?: Formation; frontage?: Frontage }
   /** Deployment: put a unit at a point (the caller checks the deployment zone). */
   | { type: 'place'; unitId: string; to: P2; facing?: number };
 

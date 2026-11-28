@@ -4,6 +4,7 @@ import type { RtAi } from '../rt/ai';
 import { angleTo, canShoot, damageCalc, dist, isFighting, isOnMap, isRouted, isShooter, shootRange, wrap } from '../rt/combat';
 import { conditionsText, type Weather } from '../rt/conditions';
 import { RT } from '../rt/config';
+import { fatigueTier, formationsOf, type Formation, type Frontage } from '../rt/depth';
 import {
   applyCommand,
   drainEvents,
@@ -13,6 +14,7 @@ import {
   skillNeedsTarget,
   step,
   unitById,
+  updateSight,
   validSkillTarget,
 } from '../rt/sim';
 import type { RtTutorialStep } from '../rt/tutorials';
@@ -37,6 +39,7 @@ export interface BattleScreenOpts {
 }
 
 const WEATHER_ICON: Record<Weather, string> = { clear: '☀', overcast: '☁', rain: '☔', fog: '≋' };
+const FORMATION_LABEL: Record<Formation, string> = { line: '▭ Line', column: '▯ Column', square: '◻ Square' };
 const COHESION_TEXT = ['Steady', 'Disrupted', 'Fragmented', 'Routed'];
 const PLAYER: Side = 'blue';
 const LONG_PRESS = 380;
@@ -157,8 +160,27 @@ export class BattleScreen {
     this.top.append(menuBtn, title, weather, this.clock, this.losses, speeds);
     const bottom = el('div', { class: 'b3-bottom' });
     const all = el('button', { class: 'btn b3-all' }, 'All') as HTMLButtonElement;
+    const groupsBox = el('div', { class: 'b3-groups' });
     all.onclick = () => this.select(this.ownUnits().filter(isFighting).map((u) => u.id));
-    bottom.append(all, this.cards);
+    for (let n = 1; n <= 4; n++) {
+      const g = el('button', { class: 'btn b3-group', title: `Group ${n}: tap to select, hold to save (Ctrl+${n})` }, String(n)) as HTMLButtonElement;
+      let t = 0;
+      let saved = false;
+      g.addEventListener('pointerdown', () => {
+        saved = false;
+        t = window.setTimeout(() => {
+          saved = true;
+          this.saveGroup(n);
+        }, 500);
+      });
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) g.addEventListener(ev, () => window.clearTimeout(t));
+      g.onclick = () => {
+        if (!saved) this.recallGroup(n);
+      };
+      this.groupBtns.push(g);
+      groupsBox.append(g);
+    }
+    bottom.append(all, groupsBox, this.cards);
     if (this.phase === 'deploy') {
       this.startBtn = el('button', { class: 'btn primary b3-start' }, 'Start battle') as HTMLButtonElement;
       this.startBtn.onclick = () => this.startBattle();
@@ -309,7 +331,7 @@ export class BattleScreen {
     let best: RtUnit | null = null;
     let bd = 34;
     for (const u of this.state.units) {
-      if (!isOnMap(u)) continue;
+      if (!isOnMap(u) || !this.seen(u)) continue;
       for (const lift of [3.2, 0.6]) {
         const p = this.view.project(u.x, u.y, lift);
         if (!p.visible) continue;
@@ -325,7 +347,7 @@ export class BattleScreen {
     if (!g) return null;
     let bg = 0.55;
     for (const u of this.state.units) {
-      if (!isOnMap(u)) continue;
+      if (!isOnMap(u) || !this.seen(u)) continue;
       const d = dist(u, g);
       if (d < bg) {
         bg = d;
@@ -614,8 +636,21 @@ export class BattleScreen {
       e.preventDefault();
       this.select(this.ownUnits().filter(isFighting).map((u) => u.id));
     } else if (/^[1-9]$/.test(k)) {
-      const u = this.ownUnits()[Number(k) - 1];
-      if (u) this.cardTap(u.id, e.shiftKey);
+      const n = Number(k);
+      // Ctrl/Cmd + digit saves a control group; the digit recalls it (or picks that card).
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        this.saveGroup(n);
+      } else if (this.groups.get(n)?.length) this.recallGroup(n);
+      else {
+        const u = this.ownUnits()[n - 1];
+        if (u) this.cardTap(u.id, e.shiftKey);
+      }
+    } else if (k === 'l' || k === 'c' || k === 'q') {
+      // (q also turns the camera: only used here with Shift)
+      if (k === 'q' && !e.shiftKey) return;
+      const f: Formation = k === 'l' ? 'line' : k === 'c' ? 'column' : 'square';
+      applyCommand(this.state, { type: 'shape', unitIds: this.selection, formation: f });
     }
   }
 
@@ -690,7 +725,7 @@ export class BattleScreen {
     const skills = isGen && u.side === PLAYER ? gen!.skills.map((k) => `${k.id}:${Math.max(0, Math.ceil(k.readyAt - s.time))}`).join(',') : '';
     const order = u.order.kind + ('run' in u.order && u.order.run ? 'r' : '');
     const target = u.order.kind === 'attack' ? u.order.targetId : '';
-    const key = [this.phase, sel.map((x) => x.id).join('+'), u.id, Math.round(u.strength), u.cohesion, order, target, u.fireAtWill, u.skirmish, skills, this.moreOpen, this.targeting?.skillId ?? '', u.engaged.length > 0].join('|');
+    const key = [fatigueTier(u.fatigue).name, u.formation, u.frontage, u.reformUntil > s.time, this.phase, sel.map((x) => x.id).join('+'), u.id, Math.round(u.strength), u.cohesion, order, target, u.fireAtWill, u.skirmish, skills, this.moreOpen, this.targeting?.skillId ?? '', u.engaged.length > 0].join('|');
     if (key === this.panelKey) return;
     this.panelKey = key;
     this.panel.classList.remove('hidden');
@@ -698,7 +733,7 @@ export class BattleScreen {
     const mine = u.side === PLAYER;
     const head = el('div', { class: 'b3-ph' });
     const name = sel.length > 1 ? `${sel.length} units selected` : u.type.name;
-    head.innerHTML = `${badgeSvg(u.type.symbol, u.side, 30, u.type.level ?? 1)}<div><b>${name}</b><span>${Math.round(u.strength)} men · ${COHESION_TEXT[u.cohesion]}${u.engaged.length ? ' · in melee' : ''}</span></div>`;
+    head.innerHTML = `${badgeSvg(u.type.symbol, u.side, 30, u.type.level ?? 1)}<div><b>${name}</b><span>${Math.round(u.strength)} men · ${COHESION_TEXT[u.cohesion]} · ${fatigueTier(u.fatigue).name}${u.formation !== 'line' ? ` · ${u.formation}` : ''}${u.engaged.length ? ' · in melee' : ''}</span></div>`;
     this.panel.append(head);
     // The deciding numbers first: what an attack order is expected to do.
     if (mine && u.order.kind === 'attack') {
@@ -732,6 +767,26 @@ export class BattleScreen {
           act('↶ Skirmish', () => applyCommand(s, { type: 'toggle', unitIds: this.selection, flag: 'skirmish', value: !u.skirmish }), u.skirmish);
       }
       if (row.children.length) this.panel.append(row);
+      // Formation and frontage (all selected units that can take it).
+      const forms = (['line', 'column', 'square'] as Formation[]).filter((f) => sel.some((x) => formationsOf(x.type).includes(f)));
+      if (forms.length > 1) {
+        const fr = el('div', { class: 'b3-actions shape' });
+        const shape = (label: string, f: Formation | undefined, w: Frontage | undefined, on: boolean) => {
+          const b = el('button', { class: `btn small${on ? ' on' : ''}` }, label) as HTMLButtonElement;
+          b.onclick = () => {
+            const r = applyCommand(s, { type: 'shape', unitIds: this.selection, formation: f, frontage: w });
+            if (!r.ok) this.toast(r.reason, 'bad');
+          };
+          fr.append(b);
+        };
+        for (const f of forms) shape(FORMATION_LABEL[f], f, undefined, u.formation === f);
+        if (u.formation === 'line') {
+          shape('Wide', undefined, u.frontage === 'wide' ? 'normal' : 'wide', u.frontage === 'wide');
+          shape('Deep', undefined, u.frontage === 'deep' ? 'normal' : 'deep', u.frontage === 'deep');
+        }
+        this.panel.append(fr);
+        if (u.reformUntil > s.time) this.panel.append(el('div', { class: 'b3-mods' }, 'Changing formation…'));
+      }
       if (isGen && sel.length === 1 && this.phase === 'battle') {
         const sk = el('div', { class: 'b3-actions skills' });
         for (const k of gen!.skills) {
@@ -758,6 +813,32 @@ export class BattleScreen {
         u.type.tags.map((t) => `<div>• ${RT_TAG_TEXT[t]}</div>`).join('');
       this.panel.append(info);
     }
+  }
+
+  // ---------- Sight and control groups ----------
+
+  private groups = new Map<number, string[]>();
+  private groupBtns: HTMLButtonElement[] = [];
+
+  /** The player sees own units, and enemies in sight. */
+  private seen(u: RtUnit): boolean {
+    if (u.reserve) return false;
+    return u.side === PLAYER || this.state.visible[PLAYER].includes(u.id) || !!this.state.result;
+  }
+
+  private hiddenSet(): Set<string> {
+    return new Set(this.state.units.filter((u) => !this.seen(u)).map((u) => u.id));
+  }
+
+  private saveGroup(n: number): void {
+    this.groups.set(n, [...this.selection]);
+    this.groupBtns[n - 1]?.classList.toggle('set', this.selection.length > 0);
+    this.toast(this.selection.length ? `Group ${n} saved (${this.selection.length} units).` : `Group ${n} cleared.`);
+  }
+
+  private recallGroup(n: number): void {
+    const ids = this.groups.get(n);
+    if (ids?.length) this.select(ids);
   }
 
   // ---------- Unit card and attack preview ----------
@@ -895,6 +976,16 @@ export class BattleScreen {
         case 'generalLost':
           this.toast(`${e.side === PLAYER ? 'Your' : 'The enemy'} general ${e.name} has fallen!`, e.side === PLAYER ? 'bad' : 'good');
           break;
+        case 'arrived': {
+          const u = unitById(this.state, e.unitId);
+          if (u) this.toast(`${u.side === PLAYER ? 'Reinforcements' : 'Enemy reinforcements'}: ${u.type.name} reach the field!`, u.side === PLAYER ? 'good' : 'bad');
+          break;
+        }
+        case 'surprise': {
+          const u = unitById(this.state, e.unitId);
+          if (u) this.toast(u.side === PLAYER ? 'Surprise charge!' : `Ambush! ${u.type.name} charge out of hiding.`, u.side === PLAYER ? 'good' : 'bad');
+          break;
+        }
         case 'evade':
           this.toast(`${this.name(e.unitId)} evaded the charge.`);
           break;
@@ -959,6 +1050,7 @@ export class BattleScreen {
       }
     } else if (this.phase === 'deploy') {
       this.view.armies?.snapshot(s);
+      updateSight(s);
     }
     const alpha = running ? Math.min(1, this.acc / RT.dt) : 1;
     // Selection loses units that broke.
@@ -973,6 +1065,7 @@ export class BattleScreen {
       radius: gu && (this.selection.includes(gu.id) || this.targeting) ? { unitId: gu.id, r: s.sides[PLAYER].general!.commandRadius } : null,
       ranges: sel.filter((u) => canShoot(u.type)).map((u) => ({ unitId: u.id, r: shootRange(s, u), arcDeg: RT.combat.shootArcDeg })),
       pulse: this.tutorialUnits(),
+      hidden: this.hiddenSet(),
       targets: this.targeting
         ? s.units.filter((u) => {
             const k = s.sides[PLAYER].general?.skills.find((x) => x.id === this.targeting!.skillId);
@@ -1002,7 +1095,7 @@ export class BattleScreen {
     const ws = s.units;
     for (const u of ws) {
       const b = this.badgeEls.get(u.id)!;
-      if (!isOnMap(u)) {
+      if (!isOnMap(u) || !this.seen(u)) {
         b.style.display = 'none';
       } else {
         const a = this.view.armies?.anchor(u, alpha) ?? { x: u.x, y: u.y };
@@ -1024,7 +1117,11 @@ export class BattleScreen {
         (c.querySelector('i') as HTMLElement).style.width = `${Math.max(0, u.strength)}%`;
         c.classList.toggle('sel', this.selection.includes(u.id));
         c.classList.toggle('gone', !isFighting(u));
-        const st = !isOnMap(u) ? (u.status === 'fled' ? 'fled' : 'lost') : isRouted(u) ? 'routed' : u.engaged.length ? '⚔' : u.cohesion > Cohesion.Steady ? COHESION_TEXT[u.cohesion]!.slice(0, 4) + '.' : '';
+        const st = u.reserve
+          ? formatClock(Math.max(0, u.arriveAt - s.time))
+          : fatigueTier(u.fatigue).mult < 0.9 && isFighting(u) && !u.engaged.length
+            ? 'tired'
+            : !isOnMap(u) ? (u.status === 'fled' ? 'fled' : 'lost') : isRouted(u) ? 'routed' : u.engaged.length ? '⚔' : u.cohesion > Cohesion.Steady ? COHESION_TEXT[u.cohesion]!.slice(0, 4) + '.' : '';
         const span = c.querySelector('.st') as HTMLElement;
         if (span.textContent !== st) span.textContent = st;
         c.dataset.c = String(u.cohesion);

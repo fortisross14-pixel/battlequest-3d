@@ -14,6 +14,7 @@ import {
   isShooter,
   canShoot,
   shotProblem,
+  lineOfSight,
   shootRange,
   wrap,
   arcOf,
@@ -21,6 +22,7 @@ import {
 } from './combat';
 import { DEG, RT } from './config';
 import { CLEAR_NOON, groundFactor, reloadFactor, type Conditions } from './conditions';
+import { DEPTH, fatigueTier, formationRules, formationsOf, frontageRules, reformSeconds, sightRange } from './depth';
 import { generateRoads } from './roads';
 import { canEnter, cellOf, elevationAt, findPath, onRoad, speedAt, terrainAt } from './terrain';
 import type {
@@ -45,7 +47,10 @@ export const dirToAngle = (d: Dir): number => ((d - 2) * Math.PI) / 4;
 
 // ---------- Creation ----------
 
-export function createRtBattle(sc: Scenario, opts: { timeLimit?: number; conditions?: Conditions } = {}): RtState {
+export function createRtBattle(
+  sc: Scenario,
+  opts: { timeLimit?: number; conditions?: Conditions; arrivals?: Record<string, number> } = {},
+): RtState {
   // The turn-based setup applies the generals' traits and builds their skill lists.
   const base = createBattleState(sc);
   const units: RtUnit[] = base.units.map((u) => ({
@@ -93,6 +98,14 @@ export function createRtBattle(sc: Scenario, opts: { timeLimit?: number; conditi
     autoFace: null,
     routedAt: -99,
     impactAt: -99,
+    fatigue: 0,
+    formation: 'line',
+    frontage: 'normal',
+    reformUntil: 0,
+    reserve: opts.arrivals?.[u.id] !== undefined,
+    arriveAt: opts.arrivals?.[u.id] ?? 0,
+    revealedUntil: 0,
+    seenSince: -1,
   }));
   const side = (id: Side): RtSide => {
     const s = base.sides[id];
@@ -129,7 +142,7 @@ export function createRtBattle(sc: Scenario, opts: { timeLimit?: number; conditi
   };
   const roads = generateRoads(base.map);
   const map = { ...base.map, roads: roads.cells };
-  return {
+  const state: RtState = {
     id: sc.id,
     name: sc.name,
     map,
@@ -145,7 +158,11 @@ export function createRtBattle(sc: Scenario, opts: { timeLimit?: number; conditi
     events: [],
     turningPoint: null,
     conditions: opts.conditions ?? CLEAR_NOON,
+    visible: { blue: [], red: [] },
+    nextSight: 0,
   };
+  updateSight(state);
+  return state;
 }
 
 // ---------- Queries ----------
@@ -298,6 +315,28 @@ export function applyCommand(s: RtState, cmd: RtCommand): CommandOutcome {
       return { ok: true };
     case 'skill':
       return useSkill(s, cmd.side, cmd.skillId, cmd.targetId);
+    case 'shape': {
+      let fail: string | null = null;
+      for (const id of cmd.unitIds) {
+        const u = controllable(s, id);
+        if (typeof u === 'string') continue;
+        if (cmd.formation && cmd.formation !== u.formation) {
+          if (!formationsOf(u.type).includes(cmd.formation)) {
+            fail = `${u.type.name} cannot form a ${cmd.formation}.`;
+            continue;
+          }
+          if (u.engaged.length) {
+            fail = 'Units in melee cannot change formation.';
+            continue;
+          }
+          u.formation = cmd.formation;
+          u.reformUntil = s.time + reformSeconds(u.type);
+          u.bracing = false;
+        }
+        if (cmd.frontage) u.frontage = cmd.frontage;
+      }
+      return fail && cmd.unitIds.length === 1 ? { ok: false, reason: fail } : { ok: true };
+    }
     case 'concede':
       endBattle(s, { winner: otherSide(cmd.side), reason: 'conceded', broken: [cmd.side] });
       return { ok: true };
@@ -402,7 +441,7 @@ function friendRoutedNearby(s: RtState, u: RtUnit): boolean {
   );
 }
 
-function cohesionTest(s: RtState, u: RtUnit, damage: number, arc: Arc, adjacentRout: boolean): void {
+function cohesionTest(s: RtState, u: RtUnit, damage: number, arc: Arc, adjacentRout: boolean, surprise = 0): void {
   if (!isFighting(u)) return;
   const R = RULES.morale;
   let p = R.baseChance + R.damageFactor * (damage / 100);
@@ -411,6 +450,7 @@ function cohesionTest(s: RtState, u: RtUnit, damage: number, arc: Arc, adjacentR
   if (adjacentRout) p += R.adjacentRout;
   if (u.strength < R.lowStrengthThreshold) p += R.lowStrength;
   p -= R.perMorale * u.type.stats.morale;
+  p += fatigueTier(u.fatigue).morale + frontageRules(u).morale + surprise;
   if (inCommandRadius(s, u)) p -= R.commandRadius;
   p = Math.min(R.maxChance, Math.max(0, p));
   if (nextRandom(s) >= p) return;
@@ -479,12 +519,12 @@ function takeDamage(u: RtUnit, amount: number, s: RtState): number {
 }
 
 /** Destruction at 0, rout at 25 or less, otherwise a cohesion test for this hit. */
-function afterDamage(s: RtState, u: RtUnit, damage: number, arc: Arc): void {
+function afterDamage(s: RtState, u: RtUnit, damage: number, arc: Arc, surprise = 0): void {
   if (!isOnMap(u) || damage <= 0) return;
   if (u.strength <= 0.5) destroyUnit(s, u, false);
   else if (isRouted(u)) return;
   else if (u.strength <= RULES.morale.autoRoutStrength) routUnit(s, u);
-  else cohesionTest(s, u, damage, arc, friendRoutedNearby(s, u));
+  else cohesionTest(s, u, damage, arc, friendRoutedNearby(s, u), surprise);
 }
 
 // ---------- Step ----------
@@ -541,12 +581,15 @@ function rotateToward(u: RtUnit, target: number, rate: number, dt: number): bool
 }
 
 function speedOf(s: RtState, u: RtUnit, run: boolean): number {
+  if (!canRun(u)) run = false;
   let v = baseSpeed(u) * speedAt(s.map, u.type, u) * groundFactor(s.conditions, terrainAt(s.map, u), onRoad(s.map, Math.floor(u.x), Math.floor(u.y)));
   if (v <= 0) v = baseSpeed(u) * 0.3;
   if (run) v *= RT.movement.runMultiplier;
   if (isRouted(u)) v *= RT.movement.routMultiplier;
   else if (u.cohesion >= Cohesion.Fragmented) v *= RT.movement.fragmentedMultiplier;
   if (u.boostUntil > s.time) v *= u.boost;
+  v *= formationRules(u).speed * fatigueTier(u.fatigue).mult;
+  if (u.formation === 'column' && onRoad(s.map, Math.floor(u.x), Math.floor(u.y))) v *= 1.1;
   return v;
 }
 
@@ -678,6 +721,8 @@ function moveUnit(s: RtState, u: RtUnit): void {
     if (rotateToward(u, u.autoFace, turnRate(u), dt)) u.autoFace = null;
     return;
   }
+  // Changing formation: the ranks stand still while they re-form.
+  if (u.reformUntil > s.time) return;
   const engagedFoes = u.engaged.map((id) => unitById(s, id)!).filter(Boolean);
   if (engagedFoes.length && u.order.kind !== 'move') {
     // Locked in melee: turn slowly towards a foe if none is in front.
@@ -733,7 +778,7 @@ function moveUnit(s: RtState, u: RtUnit): void {
     const wp = u.path[0];
     if (!wp) return;
     const d = dist(u, t);
-    const run = o.run || d < 3.5;
+    const run = (o.run || d < 3.5) && canRun(u);
     const before = { x: u.x, y: u.y };
     if (walk(s, u, wp, run)) u.path.shift();
     // Run-up: straight running towards the target counts; turning resets it.
@@ -832,6 +877,10 @@ function resolveImpact(s: RtState, u: RtUnit, t: RtUnit): boolean {
       }
     }
   }
+  // A charge out of hiding (the enemy saw it coming for under 3 s) shakes the target.
+  const surprised = t.side !== u.side && (u.seenSince < 0 || s.time - u.seenSince < DEPTH.sight.surpriseSeconds);
+  u.revealedUntil = s.time + DEPTH.sight.revealed;
+  if (surprised) s.events.push({ type: 'surprise', unitId: u.id, targetId: t.id });
   const hit = damageCalc(s, u, t, 'charge', u.runUp);
   const back = damageCalc(s, t, u, 'counter');
   const dmgT = takeDamage(t, roll(s, hit) * RT.combat.impactScale, s);
@@ -842,7 +891,7 @@ function resolveImpact(s: RtState, u: RtUnit, t: RtUnit): boolean {
   const dir = u.angle;
   u.runUp = 0;
   u.chargeReadyAt[t.id] = s.time + RT.contact.rechargeSeconds;
-  afterDamage(s, t, dmgT, hit.arc);
+  afterDamage(s, t, dmgT, hit.arc, surprised ? DEPTH.sight.surpriseMorale : 0);
   afterDamage(s, u, dmgU, back.arc);
   if (!isFighting(u) || !isFighting(t)) return false;
   const clear = dmgT >= RULES.combat.pushBackMinDamage && dmgT >= RULES.combat.pushBackRatio * dmgU;
@@ -1043,6 +1092,7 @@ function shooting(s: RtState): void {
 }
 
 function fire(s: RtState, u: RtUnit, t: RtUnit, scale: number): void {
+  u.revealedUntil = s.time + DEPTH.sight.revealed;
   const kind = projectileOf(u);
   const flight = dist(u, t) / RT.combat.projectileSpeed[kind];
   const c = damageCalc(s, u, t, 'ranged');
@@ -1066,6 +1116,11 @@ function landHits(s: RtState): void {
 export function step(s: RtState): void {
   if (s.result) return;
   s.time += RT.dt;
+  arrivals(s);
+  if (s.time >= s.nextSight) {
+    updateSight(s);
+    s.nextSight = s.time + DEPTH.sight.every;
+  }
   for (const side of SIDES) s.sides[side].effects = s.sides[side].effects.filter((e) => e.until > s.time);
   landHits(s);
   for (const u of s.units) if (isOnMap(u)) skirmishCheck(s, u);
@@ -1076,7 +1131,69 @@ export function step(s: RtState): void {
   meleeDamage(s);
   shooting(s);
   moraleTimers(s);
+  fatigueStep(s);
   checkVictory(s);
+}
+
+// ---------- Milestone 3: fatigue, sight, reinforcements ----------
+
+export function canRun(u: RtUnit): boolean {
+  return u.fatigue < DEPTH.fatigue.noRun && u.formation !== 'square';
+}
+
+function fatigueStep(s: RtState): void {
+  const F = DEPTH.fatigue;
+  for (const u of s.units) {
+    if (!isOnMap(u)) continue;
+    let d = 0;
+    if (u.engaged.length) d += F.melee;
+    if (u.moving) d += u.running ? F.running : F.walking;
+    if (!u.moving && !u.engaged.length) d -= s.conditions.weather === 'rain' ? F.rainRest : F.rest;
+    u.fatigue = Math.min(100, Math.max(0, u.fatigue + d * RT.dt));
+  }
+}
+
+/** Who sees whom: range by conditions, woods hide, hills and woods block the view. */
+export function updateSight(s: RtState): void {
+  const range = sightRange(s.conditions);
+  for (const side of SIDES) {
+    const eyes = s.units.filter((u) => u.side === side && isFighting(u));
+    const seen: string[] = [];
+    for (const e of s.units) {
+      if (e.side === side || !isOnMap(e)) continue;
+      let ok = e.revealedUntil > s.time || e.engaged.length > 0;
+      const inWoods = terrainAt(s.map, e) === 'forest';
+      for (const m of eyes) {
+        if (ok) break;
+        const d = dist(m, e);
+        if (d > range) continue;
+        if (inWoods && d > DEPTH.sight.woods) continue;
+        if (d < 1.5 || lineOfSight(s, m, e)) ok = true;
+      }
+      if (ok) seen.push(e.id);
+      // When the enemy first saw this unit (surprise charges).
+      if (ok && e.seenSince < 0) e.seenSince = s.time;
+      if (!ok) e.seenSince = -1;
+    }
+    s.visible[side] = seen;
+  }
+}
+
+function arrivals(s: RtState): void {
+  for (const u of s.units) {
+    if (!u.reserve || u.status !== 'active' || s.time < u.arriveAt) continue;
+    // Step onto the field next to the entry point, clear of other troops.
+    let p = { x: u.x, y: u.y };
+    for (let r = 0; r < 4; r++) {
+      const free = s.units.every((o) => o === u || !isOnMap(o) || dist(o, p) >= RT.contact.spacingCells);
+      if (free) break;
+      p = { x: u.x + (r % 2 ? 1 : -1) * (r + 1) * 0.6, y: u.y };
+    }
+    u.x = p.x;
+    u.y = p.y;
+    u.reserve = false;
+    s.events.push({ type: 'arrived', unitId: u.id });
+  }
 }
 
 export function drainEvents(s: RtState): RtEvent[] {

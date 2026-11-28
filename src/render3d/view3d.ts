@@ -28,6 +28,8 @@ export interface OverlayState {
   pulse: string[];
   /** Skill targeting: valid targets. */
   targets: string[];
+  /** Units not drawn (enemies out of sight). */
+  hidden: Set<string>;
 }
 
 const SEL_COLOR = { blue: 0xf0c040, red: 0xf0c040 };
@@ -361,7 +363,7 @@ export class View3D {
   render(state: RtState, alpha: number, now: number, dt: number, ov: OverlayState): void {
     this.stepCamera(dt);
     if (this.armies && this.ground) {
-      this.armies.update(state, alpha, now, dt);
+      this.armies.update(state, alpha, now, dt, ov.hidden);
       this.dustTimer += dt;
       if (this.dustTimer > 0.18) {
         this.dustTimer = 0;

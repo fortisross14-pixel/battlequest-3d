@@ -93,11 +93,13 @@ Milestone checklist. See section 12 of `GAME_DESIGN.md`.
 - [x] Effects: rain halves guns (RainPenalty) and slows their reload, weakens bows (×0.85), muddies open and rough ground (×0.85 speed) and mounted charges (×0.85); fog caps every range at 2.5 squares and limits what the enemy AI sees to 4.5 squares; dusk shortens ranges (×0.85); wind helps or hinders arrows and javelins (up to ×1.12 / ×0.85)
 - [x] Conditions on the briefing (with the deciding effect) and in the battle bar; weather and wind modifiers in the attack preview
 
-### Milestone 3: Depth
-- [ ] Fatigue (running and fighting tire units; rest recovers)
-- [ ] Formations (line, column, square; frontage width) and control groups
-- [ ] Line of sight and hidden units (ambushes), reinforcements arriving during battle
-- [ ] Smarter enemy AI (reserves, regrouping, retreating beaten units)
+### Milestone 3: Depth ✔
+- [x] Fatigue: running (+1.5/s), walking (+0.2/s) and melee (+0.8/s) tire units; standing still out of melee recovers (−1/s, −0.7 in rain). Winded ×0.95, Tired ×0.85 (+5% cohesion-test chance), Exhausted ×0.7 (+10%, cannot run), on fighting and speed
+- [x] Formations: line (wide: +10% melee but +20% taken on the flanks; deep: −8% melee but steadier), column (×1.2 speed, more on roads; ×0.75 melee, ×0.4 missiles, +25% taken on the flanks), square for heavy and drilled foot (no flanks, cavalry ×0.5 against it, ×0.35 speed, +30% missile damage taken). Changing formation takes 4 s (1.5 s for Formations-tag troops)
+- [x] Control groups: buttons 1–4 (tap to select, hold to save; laptop Ctrl+1–4 to save, 1–4 to recall); L / C / Shift+Q for line, column, square
+- [x] Line of sight: each side sees 9 squares (dawn 7, rain 6.5, dusk 6, fog 4.5); woods hide troops beyond 2.5 squares; hills and woods block the view; shooting or charging reveals a unit for 6 s. Unseen enemies are not drawn and cannot be targeted; a charge from out of sight is a surprise (+20% cohesion-test chance)
+- [x] Reinforcements as battle data (`reinforcements`); Kadesh gets its Bronze Age spearmen from the south on turn 4 (1:30), per the history brief; their card counts down
+- [x] Smarter enemy: reacts only to what it sees and searches where it last saw you, keeps a reserve until the line struggles, pulls broken units back to the general to rally, rests tired units, swings cavalry round to the flank of engaged enemies, marches in column and forms squares against cavalry
 
 ### Milestone 4: Art and animation
 - [ ] Opening narrative with transitions (fade in, out on close) and the battle intro

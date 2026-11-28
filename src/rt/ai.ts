@@ -1,9 +1,9 @@
 import type { Posture } from '../ai/utility';
 import { Cohesion, otherSide, type Side } from '../core/types';
 import { angleTo, arcOf, dist, hasTag, isCav, isFighting, isRouted, isShooter, shotProblem, wrap } from './combat';
-import { sightCells } from './conditions';
+import { formationsOf, type Formation } from './depth';
 import { DEG, RT } from './config';
-import { applyCommand, generalUnitOf, inCommandRadius, skillNeedsTarget } from './sim';
+import { applyCommand, canRun, generalUnitOf, inCommandRadius, skillNeedsTarget } from './sim';
 import type { P2, RtOrder, RtState, RtUnit } from './types';
 
 /**
@@ -12,6 +12,11 @@ import type { P2, RtOrder, RtState, RtUnit } from './types';
  */
 export class RtAi {
   private next = 0.5;
+  private lastSeen = new Map<string, P2>();
+  private reserveId: string | null = null;
+  private reserveCommitted = false;
+  /** Cavalry swinging round to a flank: unit id → target id and the time it set off. */
+  private flanking = new Map<string, { target: string; since: number }>();
   private lastGeneralMove = -99;
 
   constructor(
@@ -31,13 +36,15 @@ export class RtAi {
     if (s.result || s.time < this.next) return;
     this.next = s.time + RT.ai.thinkSeconds;
     const mine = s.units.filter((u) => u.side === this.side && isFighting(u));
-    // In fog the enemy only reacts to what it can see.
-    const sight = sightCells(s.conditions);
+    // The AI only reacts to what its troops can see (line of sight, fog, woods).
     const all = s.units.filter((u) => u.side !== this.side && isFighting(u));
-    const foes = sight === Infinity ? all : all.filter((f) => s.units.some((m) => m.side === this.side && isFighting(m) && dist(m, f) <= sight));
+    const seen = new Set(s.visible[this.side]);
+    for (const f of all) if (seen.has(f.id)) this.lastSeen.set(f.id, { x: f.x, y: f.y });
+    const foes = all.filter((f) => seen.has(f.id));
     if (!foes.length && all.length && this.attacking(s)) {
-      // Feel forward through the fog towards the enemy's side of the field.
-      const c = centroid(all);
+      // Feel forward towards where the enemy was last seen (or its side of the field).
+      const known = [...this.lastSeen.values()];
+      const c = known.length ? centroid(known) : { x: this.side === 'red' ? 1 : s.map.width - 1, y: s.map.height / 2 };
       for (const u of s.units) {
         if (u.side !== this.side || !isFighting(u) || u.order.kind !== 'idle') continue;
         const a = angleTo(u, c);
@@ -52,9 +59,13 @@ export class RtAi {
     for (const u of mine) {
       if (u.order.kind === 'attack') targeted.set(u.order.targetId, (targeted.get(u.order.targetId) ?? 0) + 1);
     }
+    const reserve = this.pickReserve(mine, gen, attack);
     for (const u of mine) {
       if (u === gen) continue;
+      if (this.regroup(s, u, gen)) continue;
       if (u.engaged.length || u.autoPath.length) continue;
+      if (this.shape(s, u, foes)) continue;
+      if (u.id === reserve && this.holdReserve(s, u, mine, foes, gen)) continue;
       if (isShooter(u.type)) this.shooter(s, u, foes, attack);
       else this.melee(s, u, foes, attack, targeted);
     }
@@ -62,6 +73,94 @@ export class RtAi {
       this.general(s, gen, mine, foes);
       this.skills(s, gen);
     }
+  }
+
+  /** One melee unit stays back with the general until the line needs it. */
+  private pickReserve(mine: RtUnit[], gen: RtUnit | undefined, attack: boolean): string | null {
+    if (!attack || this.reserveCommitted) return null;
+    const melee = mine.filter((u) => u !== gen && !isShooter(u.type) && u.type.category !== 'artillery');
+    if (melee.length < 4) return null;
+    if (!this.reserveId || !melee.some((u) => u.id === this.reserveId)) {
+      // A fast unit if there is one (it can reach any gap), else the last foot unit.
+      const cav = melee.filter((u) => isCav(u.type));
+      this.reserveId = (cav[cav.length - 1] ?? melee[melee.length - 1])!.id;
+    }
+    return this.reserveId;
+  }
+
+  private holdReserve(s: RtState, u: RtUnit, mine: RtUnit[], foes: RtUnit[], gen: RtUnit | undefined): boolean {
+    const struggling = mine.some((m) => m.engaged.length && (m.strength < 60 || m.cohesion >= Cohesion.Disrupted));
+    const threatened = foes.some((f) => dist(f, u) < 4);
+    if (struggling || threatened || s.time > s.timeLimit * 0.4) {
+      this.reserveCommitted = true;
+      return false;
+    }
+    // Wait behind the general.
+    const anchor = gen ?? u;
+    const c = centroid(foes);
+    const a = angleTo(c, anchor);
+    const at = {
+      x: clamp(anchor.x + Math.cos(a) * 1.2, 0.6, s.map.width - 0.6),
+      y: clamp(anchor.y + Math.sin(a) * 1.2, 0.6, s.map.height - 0.6),
+    };
+    if (dist(u, at) > 1.2 && u.order.kind !== 'move') order(s, u, { kind: 'move', to: at, facing: angleTo(at, c), run: false });
+    return true;
+  }
+
+  /** Beaten units pull back to the general to rally; tired ones rest when nothing is close. */
+  private regroup(s: RtState, u: RtUnit, gen: RtUnit | undefined): boolean {
+    const shaken = u.cohesion >= Cohesion.Fragmented || (u.strength < 40 && u.cohesion >= Cohesion.Disrupted);
+    if (shaken && gen && dist(u, gen) > 1.5) {
+      if (u.order.kind === 'move' && dist(u.order.to, gen) < 2) return true;
+      const a = angleTo(gen, u);
+      const to = { x: gen.x + Math.cos(a) * 1.2, y: gen.y + Math.sin(a) * 1.2 };
+      applyCommand(s, { type: 'order', unitIds: [u.id], order: { kind: 'move', to, run: !u.engaged.length } });
+      return true;
+    }
+    if (u.engaged.length) return false;
+    const near = s.units.some((f) => f.side !== u.side && isFighting(f) && dist(f, u) < 3);
+    if (u.fatigue > 75 && !near) {
+      if (u.order.kind !== 'idle' && u.order.kind !== 'hold') applyCommand(s, { type: 'halt', unitIds: [u.id] });
+      return true;
+    }
+    return false;
+  }
+
+  /** Squares against cavalry, columns for long marches, lines to fight. */
+  private shape(s: RtState, u: RtUnit, foes: RtUnit[]): boolean {
+    const can = formationsOf(u.type);
+    if (u.reformUntil > s.time) return true;
+    const cav = foes.filter((f) => isCav(f.type) && dist(f, u) < 4.5);
+    const foot = foes.filter((f) => !isCav(f.type) && dist(f, u) < 3.5);
+    const nearest = closest(u, foes);
+    const far = !nearest || dist(nearest, u) > 7;
+    let want: Formation = 'line';
+    if (can.includes('square') && cav.length && !foot.length && !hasTag(u, 'AntiCavalry') && !hasTag(u, 'AntiCavalryStrong'))
+      want = 'square';
+    else if (can.includes('column') && far && u.order.kind !== 'hold') want = 'column';
+    if (want === u.formation) return false;
+    applyCommand(s, { type: 'shape', unitIds: [u.id], formation: want });
+    return want === 'square';
+  }
+
+  /**
+   * Cavalry going for an enemy that is already fighting swings round to its flank first,
+   * so the charge lands in the side instead of the face.
+   */
+  private flank(s: RtState, u: RtUnit, t: RtUnit): boolean {
+    if (!isCav(u.type) || !t.engaged.length || arcOf(t, u) !== 'front') {
+      this.flanking.delete(u.id);
+      return false;
+    }
+    const f = this.flanking.get(u.id);
+    if (f && f.target === t.id && s.time - f.since > 8) return false;
+    if (!f || f.target !== t.id) this.flanking.set(u.id, { target: t.id, since: s.time });
+    const side = Math.sign(Math.sin(angleTo(t, u) - t.angle)) || 1;
+    const a = t.angle + side * (Math.PI / 2);
+    const to = { x: clamp(t.x + Math.cos(a) * 2.2, 0.5, s.map.width - 0.5), y: clamp(t.y + Math.sin(a) * 2.2, 0.5, s.map.height - 0.5) };
+    if (dist(u, to) < 0.8) return false;
+    order(s, u, { kind: 'move', to, facing: angleTo(to, t), run: canRun(u) && u.fatigue < 60 });
+    return true;
   }
 
   private shooter(s: RtState, u: RtUnit, foes: RtUnit[], attack: boolean): void {
@@ -103,9 +202,12 @@ export class RtAi {
       }
     }
     if (best) {
+      if (this.flank(s, u, best)) return;
       if (u.order.kind !== 'attack' || u.order.targetId !== best.id) {
         if (u.order.kind === 'attack') targeted.set(u.order.targetId, (targeted.get(u.order.targetId) ?? 1) - 1);
         order(s, u, { kind: 'attack', targetId: best.id, run: false });
+        // Tired troops walk in rather than run.
+        if (u.fatigue >= 60) applyCommand(s, { type: 'toggle', unitIds: [u.id], flag: 'run', value: false });
         targeted.set(best.id, (targeted.get(best.id) ?? 0) + 1);
       }
       return;
@@ -224,4 +326,8 @@ function centroid(list: P2[]): P2 {
   const x = list.reduce((t, p) => t + p.x, 0) / list.length;
   const y = list.reduce((t, p) => t + p.y, 0) / list.length;
   return { x, y };
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
 }

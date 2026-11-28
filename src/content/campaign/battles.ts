@@ -145,6 +145,9 @@ const kadesh: CampaignBattle = {
   ],
   posture: 'aggressive',
   turnLimit: 12,
+  // History brief: one Bronze Age spearmen block reaches the field from the south on turn 4
+  // (the Ne'arin column relieving Ramesses' camp).
+  reinforcements: [{ side: 'player', turn: 4, edge: 'south', units: [{ type: 'bronzeAgeSpearmen', level: 1 }] }],
   maxUnits: 4,
   // A sensible player holds the bank and lets the chariots come out of the fords.
   testPosture: 'defensive',

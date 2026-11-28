@@ -70,6 +70,11 @@ export interface CampaignBattle {
    * its lesson. A battle with a fixed army and starting squares skips deployment.
    */
   startAt?: { x: number; y: number; facing?: Dir }[];
+  /**
+   * Troops that join during the battle (BattleQuest 3D): on turn `turn` of the clock they
+   * march in at `edge`. Player units use the given levels; they do not take an army slot.
+   */
+  reinforcements?: Reinforcement[];
   /** Granted the first time this battle is won (an optional battle's reward). */
   firstWinUnlocks?: { units?: string[]; generals?: string[] };
   /**
@@ -89,6 +94,13 @@ export interface CampaignBattle {
   tutorial?: TutorialStep[];
   /** Guided steps in the army builder until the battle is first won (GAME_DESIGN 7.4). */
   builderSteps?: BuilderStep[];
+}
+
+export interface Reinforcement {
+  side: 'player' | 'enemy';
+  turn: number;
+  edge: 'north' | 'south' | 'east' | 'west';
+  units: { type: string; level?: number }[];
 }
 
 export interface ArmyChoice {

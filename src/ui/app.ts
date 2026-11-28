@@ -1,5 +1,11 @@
 import { BATTLES } from '../content/battles';
-import { buildScenario, defaultPlacement, deploymentSquares } from '../content/campaign/build';
+import {
+  addReinforcements,
+  buildScenario,
+  defaultPlacement,
+  deploymentSquares,
+} from '../content/campaign/build';
+import { RT } from '../rt/config';
 import type { ArmyChoice, CampaignBattle } from '../content/campaign/types';
 import type { Pos } from '../core/types';
 import { newlyUnlocked, type Unlocks } from '../meta/campaign';
@@ -136,8 +142,14 @@ export class App implements AppApi {
   deploy(b: CampaignBattle, army: ArmyChoice): void {
     const seed = randomSeed();
     const placement: Pos[] = defaultPlacement(b, army);
-    const state = createRtBattle(buildScenario(b, army, seed, placement), {
+    const scenario = buildScenario(b, army, seed, placement);
+    const arrivalTurns = addReinforcements(b, scenario);
+    const arrivals = Object.fromEntries(
+      Object.entries(arrivalTurns).map(([id, turn]) => [id, (turn - 1) * RT.clockTurnSeconds]),
+    );
+    const state = createRtBattle(scenario, {
       conditions: BATTLE_CONDITIONS[b.id] ?? rollConditions(seed),
+      arrivals,
     });
     const skipDeploy = !!(b.fixedArmy && b.startAt);
     // A battle pays out once: a retreat, or the end of the battle, whichever comes first.

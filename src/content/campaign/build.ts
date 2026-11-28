@@ -165,3 +165,34 @@ export function buildScenario(
 export function armyCost(army: ArmyChoice): number {
   return army.units.reduce((s, u) => s + eraUnitType(u.type, u.level).stats.cost, 0);
 }
+
+/**
+ * Reinforcements (BattleQuest 3D): adds their units to the scenario at their entry squares
+ * (ids r0, r1…) and returns when each arrives, in clock turns, for the real-time battle.
+ */
+export function addReinforcements(b: CampaignBattle, sc: Scenario): Record<string, number> {
+  const arrivals: Record<string, number> = {};
+  const map = sc.map;
+  let n = 0;
+  for (const r of b.reinforcements ?? []) {
+    const side = r.side === 'player' ? PLAYER_SIDE : ENEMY_SIDE;
+    // Enter near the side's own half of the edge.
+    const xs = side === PLAYER_SIDE ? [2, 3, 1, 4, 5, 0] : [map.width - 3, map.width - 4, map.width - 2, map.width - 5];
+    const ys = side === PLAYER_SIDE ? [Math.floor(map.height / 2), 3, 6, 2, 7] : [Math.floor(map.height / 2), 3, 6];
+    const cands: Pos[] =
+      r.edge === 'south'
+        ? xs.map((x) => ({ x, y: map.height - 1 }))
+        : r.edge === 'north'
+          ? xs.map((x) => ({ x, y: 0 }))
+          : ys.map((y) => ({ x: r.edge === 'west' ? 0 : map.width - 1, y }));
+    for (const u of r.units) {
+      const p = cands.find((c) => isPassable(map, c) && !sc.units.some((o) => o.x === c.x && o.y === c.y));
+      if (!p) continue;
+      const id = `r${n++}`;
+      const facing: Dir = r.edge === 'south' ? 0 : r.edge === 'north' ? 4 : r.edge === 'west' ? 2 : 6;
+      sc.units.push({ id, side, type: eraUnitType(u.type, u.level), x: p.x, y: p.y, facing });
+      arrivals[id] = r.turn;
+    }
+  }
+  return arrivals;
+}

@@ -161,6 +161,7 @@ export class Armies {
     const sin = Math.sin(a);
     let lat = 0;
     let fwd = 0;
+    let face: number | null = null;
     if (f.extra) {
       if (f.kind === 'general') fwd = 0.3;
       else if (f.kind === 'banner') {
@@ -174,12 +175,34 @@ export class Armies {
       }
     } else {
       const alive = uf.figs.filter((g) => !g.extra && g.alive).length;
-      const ranks = Math.max(1, Math.ceil(alive / p.files));
-      const r = Math.floor(f.slot / p.files);
-      const inRank = r === ranks - 1 ? alive - r * p.files : p.files;
-      const file = f.slot % p.files;
-      lat = (file - (inRank - 1) / 2) * p.spacing;
-      fwd = ((ranks - 1) / 2 - r) * p.rankSpacing;
+      if (u.formation === 'square' && alive >= 4) {
+        // A hollow square, every man facing out.
+        const per = Math.ceil(alive / 4);
+        const half = Math.max(0.45, (per * p.spacing) / 2);
+        const side = Math.floor(f.slot / per);
+        const k = f.slot % per;
+        const along = (k - (per - 1) / 2) * p.spacing;
+        const out = [
+          [half, along],
+          [along, half],
+          [-half, along],
+          [along, -half],
+        ][side % 4]!;
+        fwd = out[0]!;
+        lat = out[1]!;
+        face = a + [0, Math.PI / 2, Math.PI, -Math.PI / 2][side % 4]!;
+      } else {
+        let files = p.files;
+        if (u.formation === 'column') files = Math.max(2, Math.round(p.files / 3));
+        else if (u.frontage === 'wide') files = Math.round(p.files * 1.4);
+        else if (u.frontage === 'deep') files = Math.max(2, Math.round(p.files * 0.65));
+        const ranks = Math.max(1, Math.ceil(alive / files));
+        const r = Math.floor(f.slot / files);
+        const inRank = r === ranks - 1 ? alive - r * files : files;
+        const file = f.slot % files;
+        lat = (file - (inRank - 1) / 2) * p.spacing;
+        fwd = ((ranks - 1) / 2 - r) * p.rankSpacing * (u.formation === 'column' ? 0.85 : 1);
+      }
     }
     let loose = p.loose;
     if (u.cohesion === Cohesion.Routed) loose = 0.9;
@@ -194,14 +217,15 @@ export class Armies {
     }
     const wx = ax * CELL + cos * fwd - sin * lat;
     const wz = ay * CELL + sin * fwd + cos * lat;
-    return { x: wx, z: wz };
+    return { x: wx, z: wz, face };
   }
 
-  update(state: RtState, alpha: number, time: number, dt: number): void {
+  /** `hidden`: units the player cannot see (enemy out of sight) or not yet arrived. */
+  update(state: RtState, alpha: number, time: number, dt: number, hidden: Set<string> = new Set()): void {
     for (const u of state.units) {
       const uf = this.units.get(u.id);
       if (!uf) continue;
-      this.updateUnit(state, u, uf, alpha, time, dt);
+      this.updateUnit(state, u, uf, alpha, time, dt, hidden.has(u.id) || u.reserve);
     }
     for (const m of this.meshes.values()) {
       m.instanceMatrix.needsUpdate = true;
@@ -216,7 +240,7 @@ export class Armies {
     void uf;
   }
 
-  private updateUnit(state: RtState, u: RtUnit, uf: UnitFigs, alpha: number, time: number, dt: number): void {
+  private updateUnit(state: RtState, u: RtUnit, uf: UnitFigs, alpha: number, time: number, dt: number, unseen: boolean): void {
     const { x: ax, y: ay, a } = this.anchor(u, alpha);
     const plan = uf.plan;
     const main = uf.figs.filter((f) => !f.extra);
@@ -230,13 +254,20 @@ export class Armies {
     }
     if (u.status === 'destroyed') for (const f of uf.figs) if (f.extra && f.alive) this.kill(uf, f, time);
     alive.sort((p, q) => p.slot - q.slot).forEach((f, i) => (f.slot = i));
-    const hidden = u.status === 'fled';
+    const hidden = u.status === 'fled' || unseen;
     const routed = u.cohesion === Cohesion.Routed;
     const speedW = (u.moving ? 2.2 : 1.4) * CELL * 0.35;
     const mounted = plan.kind === 'cavalry' || plan.kind === 'lightCavalry' || plan.kind === 'chariot' || plan.kind === 'elephant';
     for (const f of uf.figs) {
       const mesh = this.meshes.get(f.key)!;
       if (f.slot < 0 || hidden) {
+        // Out of sight: keep the ranks in place so they don't run in when seen again.
+        if (unseen && f.alive && f.slot >= 0) {
+          const t = this.slotTarget(uf, u, f, ax, ay, a, time);
+          f.x = t.x;
+          f.z = t.z;
+          f.heading = t.face ?? a;
+        }
         mesh.setMatrixAt(f.index, tmpM.makeScale(0, 0, 0));
         continue;
       }
@@ -254,7 +285,7 @@ export class Armies {
           moved = d * k;
         }
         const v = moved / Math.max(dt, 1e-3);
-        const want = v > 0.25 && d > 0.08 ? Math.atan2(dz, dx) : routed ? f.heading : a;
+        const want = v > 0.25 && d > 0.08 ? Math.atan2(dz, dx) : routed ? f.heading : (t.face ?? a);
         f.heading += wrap(want - f.heading) * Math.min(1, dt * 7);
         f.phase += v * dt * (mounted ? 6 : 9) + dt * 0.5;
       }

@@ -465,3 +465,22 @@ canvas.view3d.hidden {
     display: none;
   }
 }
+
+/* Control groups */
+.b3-groups {
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  gap: 4px;
+  pointer-events: auto;
+}
+.btn.b3-group {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 14px;
+  opacity: 0.55;
+}
+.btn.b3-group.set {
+  opacity: 1;
+  border-color: #c99a1a;
+}
