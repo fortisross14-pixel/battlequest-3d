@@ -28,10 +28,44 @@ GENERALS_1 = [
 ]
 GENERALS_2 = ['caesar', 'arminius', 'fritigern', 'xanthippus', 'hasdrubalBarca', 'shapurI', 'julian']
 
+# Pass 2: Ages 3-5 (docs/art/ages-3-5-prompt.md).
+TROOPS_3_5 = [
+    'earlyMedievalSpearmen', 'earlyMedievalArchers', 'earlyMedievalSkirmishers', 'earlyMedievalLightCavalry',
+    'frankishHeavyInfantry', 'byzantineSpearmen', 'normanKnights', 'turkicHorseArchers', 'varangianGuard',
+    'seljukHeavyCavalry', 'crusaderKnights',
+    'medievalSpearmen', 'medievalArchers', 'medievalCrossbowmen', 'medievalLightCavalry', 'feudalKnights',
+    'mamlukCavalry', 'scottishSchiltron', 'longbowmen', 'dismountedMenAtArms', 'mongolHorseArchers',
+    'englishLongbowElite', 'teutonicKnights', 'genoeseCrossbowmen',
+    'explorationPikemen', 'explorationArquebusiers', 'explorationLightCavalry', 'explorationMenAtArms',
+    'explorationFieldGuns', 'swissPikemen', 'landsknechts', 'gendarmes', 'sipahis', 'spanishArquebusiers',
+    'samurai', 'janissaries',
+]
+MIXED_TROOPS = ['mexicaWarriors', 'eagleJaguarWarriors', 'hindustaniElephants']
+MIXED_GENERALS = [
+    'earlyMedievalCaptain', 'earlyMedievalScout', 'aetius', 'attila', 'narses', 'totila', 'khalidIbnAlWalid',
+    'charlesMartel', 'ottoI', 'haroldGodwinson', 'haraldHardrada', 'williamConqueror', 'alpArslan', 'bohemond',
+    'kilijArslan', 'frederickBarbarossa', 'belisarius', 'saadIbnAbiWaqqas', 'brianBoru', 'godfreyBouillon',
+    'charlemagne',
+    'medievalCaptain', 'medievalMarshal', 'saladin', 'richardI', 'subutai', 'baibars', 'williamWallace',
+    'robertBruce', 'alexanderNevsky', 'edwardIII', 'henryV', 'kitbuqa',
+]
+GENERALS_6 = [
+    'edwardII', 'johnII', 'ulrichVonJungingen', 'bayezidI',
+    'explorationCaptain', 'explorationColonel', 'gonzaloCordoba', 'odaNobunaga', 'babur', 'suleimanI',
+    'tokugawaIeyasu', 'gastonDeFoix', 'francisI', 'takedaShingen', 'charlesTheBold', 'francescoGonzaga',
+    'nemours', 'ramonDeCardona', 'mexicaCihuacoatl', 'louisII', 'ibrahimLodi', 'takedaKatsuyori',
+    'ishidaMitsunari', 'ranaSanga', 'franciscoPizarro', 'imagawaYoshimoto', 'uesugiKenshin', 'sebastianI',
+]
+
 SHEETS = [
     ('sheet-1-troops.webp', 'troops', TROOPS),
     ('sheet-2-generals.webp', 'generals', GENERALS_1),
     ('sheet-3-generals.webp', 'generals', GENERALS_2),
+    ('sheet-4-troops.webp', 'troops', TROOPS_3_5),
+    # Sheet 5: three troops, then generals from cell 4.
+    ('sheet-5-mixed.webp', 'troops', MIXED_TROOPS),
+    ('sheet-5-mixed.webp', 'generals', [None] * 3 + MIXED_GENERALS),
+    ('sheet-6-generals.webp', 'generals', GENERALS_6),
 ]
 
 
@@ -45,6 +79,8 @@ def main() -> None:
         cell = im.width / 6
         (OUT / folder).mkdir(parents=True, exist_ok=True)
         for i, uid in enumerate(ids):
+            if uid is None:
+                continue
             x, y = (i % 6) * cell, (i // 6) * cell
             # A hair inside the cell so neighbours never bleed in.
             box = (round(x + 2), round(y + 2), round(x + cell - 2), round(y + cell - 2))
