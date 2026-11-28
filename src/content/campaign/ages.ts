@@ -139,10 +139,11 @@ export const AGES: Age[] = [
   {
     id: 4,
     name: 'High and Late Middle Ages',
-    years: '1187–1410',
+    years: '1187–1415',
     from: 1187,
-    to: 1410,
-    region: { west: -8, east: 38, south: 30, north: 58 },
+    to: 1415,
+    // Aljubarrota (8.8° W) to Kulikovo (38.6° E), up to Lake Peipus (58.6° N).
+    region: { west: -10, east: 40, south: 30, north: 59.5 },
     emblem: 'castle',
     battles: AGE4.main,
     optional: AGE4.optional,
