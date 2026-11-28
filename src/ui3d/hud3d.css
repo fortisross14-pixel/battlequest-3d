@@ -807,3 +807,15 @@
     animation: none;
   }
 }
+
+/* Formation: one button that opens the choices. */
+.b3 .b3-actions .btn.b3-formbtn.open {
+  border-color: #e2c98e;
+  background: rgba(185, 154, 93, 0.25);
+}
+.b3 .b3-actions.shape {
+  padding: 6px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  animation: alert-in 0.2s ease;
+}

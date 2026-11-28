@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { BattleMap, TerrainType } from '../core/types';
 import type { Biome, TreeKind } from './biome';
+import { buildSurroundings, houseGeometry } from './surroundings';
 
 /** World units per battle-map cell. World X = cell x, world Z = cell y (scaled). */
 export const CELL = 4;
@@ -12,7 +13,7 @@ export const SKIRT = 6;
 const SUB = 4;
 
 /** Small deterministic hash noise (the renderer may not use the battle RNG). */
-function hash(x: number, y: number, s = 0): number {
+export function hash(x: number, y: number, s = 0): number {
   const h = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
   return h - Math.floor(h);
 }
@@ -21,7 +22,7 @@ function smooth(t: number) {
   return t * t * (3 - 2 * t);
 }
 
-function valueNoise(x: number, y: number, s = 0): number {
+export function valueNoise(x: number, y: number, s = 0): number {
   const xi = Math.floor(x);
   const yi = Math.floor(y);
   const xf = smooth(x - xi);
@@ -34,7 +35,7 @@ function valueNoise(x: number, y: number, s = 0): number {
 }
 
 /** A seeded stream for scattering scenery. */
-function scatter(seed: number) {
+export function scatter(seed: number) {
   let t = seed >>> 0;
   return () => {
     t = (t + 0x6d2b79f5) >>> 0;
@@ -367,6 +368,14 @@ function treeGeometry(kind: TreeKind, biome: Biome, v: number): THREE.BufferGeom
         part(new THREE.CylinderGeometry(0.12, 0.2, 1.0, 5), trunk, [0, 0.5, 0], [0.12, 0, 0.1]),
         part(new THREE.IcosahedronGeometry(0.95, 0), leaf, [0, 1.35, 0], [0.4, 0.2, 0], [1.2, 0.7, 1.1]),
       ]);
+    case 'cedar':
+      // Japanese cedar (sugi): tall, narrow, layered.
+      return merge([
+        part(new THREE.CylinderGeometry(0.1, 0.16, 1.6, 5), trunk, [0, 0.8, 0]),
+        part(new THREE.ConeGeometry(0.75, 1.6, 6), leaf, [0, 1.9, 0]),
+        part(new THREE.ConeGeometry(0.6, 1.4, 6), leaf, [0, 2.7, 0]),
+        part(new THREE.ConeGeometry(0.42, 1.2, 6), leaf, [0, 3.45, 0]),
+      ]);
     case 'palm': {
       const fronds: THREE.BufferGeometry[] = [];
       for (let i = 0; i < 6; i++) {
@@ -383,7 +392,7 @@ function treeGeometry(kind: TreeKind, biome: Biome, v: number): THREE.BufferGeom
   }
 }
 
-function instanced(geo: THREE.BufferGeometry, mats: THREE.Matrix4[], shadow = true): THREE.InstancedMesh {
+export function instanced(geo: THREE.BufferGeometry, mats: THREE.Matrix4[], shadow = true): THREE.InstancedMesh {
   const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), Math.max(1, mats.length));
   mats.forEach((mt, i) => m.setMatrixAt(i, mt));
   m.count = mats.length;
@@ -427,6 +436,8 @@ function scenery(g: Ground, biome: Biome, seed: number): THREE.Group {
   const houseMatsB: THREE.Matrix4[] = [];
   const stakeMats: THREE.Matrix4[] = [];
   const bushMats: THREE.Matrix4[] = [];
+  const furrowMats: THREE.Matrix4[] = [];
+  const puddleMats: THREE.Matrix4[] = [];
   for (let y = 0; y < g.h; y++)
     for (let x = 0; x < g.w; x++) {
       const t = g.terrain(x + 0.5, y + 0.5);
@@ -434,6 +445,29 @@ function scenery(g: Ground, biome: Biome, seed: number): THREE.Group {
         for (let i = 0; i < 3; i++)
           for (let j = 0; j < 3; j++)
             if (rnd() < 0.85) addTree(x + (i + 0.2 + rnd() * 0.6) / 3, y + (j + 0.2 + rnd() * 0.6) / 3, 0.85 + rnd() * 0.45);
+      } else if (t === 'rough' && biome.profile?.roughAs === 'mud') {
+        // A ploughed, rain-soaked field: furrows and puddles (still rough ground in the rules).
+        for (let r = 0; r < 5; r++) {
+          const cy = y + (r + 0.5) / 5;
+          furrowMats.push(
+            new THREE.Matrix4().compose(
+              new THREE.Vector3((x + 0.5) * CELL, g.height(x + 0.5, cy) + 0.02, cy * CELL),
+              new THREE.Quaternion(),
+              new THREE.Vector3(1, 1, 1),
+            ),
+          );
+        }
+        if (rnd() < 0.5) {
+          const cx = x + 0.2 + rnd() * 0.6;
+          const cy = y + 0.2 + rnd() * 0.6;
+          puddleMats.push(
+            new THREE.Matrix4().compose(
+              new THREE.Vector3(cx * CELL, g.height(cx, cy) + 0.05, cy * CELL),
+              new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd() * 6, 0)),
+              new THREE.Vector3(0.6 + rnd() * 0.8, 1, 0.4 + rnd() * 0.5),
+            ),
+          );
+        }
       } else if (t === 'rough') {
         const n = 3 + Math.floor(rnd() * 3);
         for (let i = 0; i < n; i++) addRock(x + 0.1 + rnd() * 0.8, y + 0.1 + rnd() * 0.8, 0.35 + rnd() * 0.55);
@@ -532,10 +566,16 @@ function scenery(g: Ground, biome: Biome, seed: number): THREE.Group {
       part(new THREE.ConeGeometry(1.05, 0.7, 4), roof, [0, 1.25, 0], [0, Math.PI / 4, 0], [1.05, 1, 0.78]),
       part(new THREE.BoxGeometry(0.28, 0.5, 0.05), 0x4a3524, [0.3, 0.25, 0.56]),
     ]);
-  if (houseMatsA.length) group.add(instanced(house(0xe9dfc8, 0xa0523a), houseMatsA));
-  if (houseMatsB.length) group.add(instanced(house(0xd8cbb0, 0x6e5a44), houseMatsB));
+  // Village houses in the region's style (Wave B); the old generic house without a profile.
+  const arch = biome.profile?.arch;
+  if (houseMatsA.length) group.add(instanced(arch ? houseGeometry(arch, 0) : house(0xe9dfc8, 0xa0523a), houseMatsA));
+  if (houseMatsB.length) group.add(instanced(arch ? houseGeometry(arch, 1) : house(0xd8cbb0, 0x6e5a44), houseMatsB));
   if (stakeMats.length)
     group.add(instanced(part(new THREE.CylinderGeometry(0.02, 0.07, 1.1, 4), 0x7a5a3a, [0, 0.45, 0]), stakeMats));
+  if (furrowMats.length)
+    group.add(instanced(part(new THREE.BoxGeometry(CELL, 0.12, CELL * 0.08), 0x4a3522, [0, 0.03, 0]), furrowMats, false));
+  if (puddleMats.length)
+    group.add(instanced(part(new THREE.CylinderGeometry(1, 1, 0.03, 7), 0x6f7f86, [0, 0, 0]), puddleMats, false));
   if (tuftMats.length)
     group.add(instanced(part(new THREE.ConeGeometry(0.06, 0.2, 3), biome.tuft, [0, 0.08, 0]), tuftMats, false));
   return group;
@@ -579,6 +619,7 @@ export function buildTerrain(g: Ground, biome: Biome, seed: number): { group: TH
   group.add(waterMesh(g, biome));
   group.add(scenery(g, biome, seed));
   group.add(bridges(g));
+  group.add(buildSurroundings(g, biome, seed));
   // A faint border marks the edge of the battlefield.
   const pts: THREE.Vector3[] = [];
   const edge = (cx: number, cy: number) => pts.push(new THREE.Vector3(cx * CELL, g.standY(cx, cy) + 0.12, cy * CELL));

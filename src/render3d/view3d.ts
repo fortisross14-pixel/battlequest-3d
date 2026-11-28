@@ -139,7 +139,9 @@ export class View3D {
     this.world.add(this.armies.group);
     const L = lightingFor(biome, state.conditions);
     this.scene.background = L.sky;
-    this.scene.fog = new THREE.Fog(L.sky, L.fogNear, L.fogFar);
+    // Mist (Wave B profiles): valleys and woods close the view in.
+    const mist = biome.profile?.mist ?? 1;
+    this.scene.fog = new THREE.Fog(L.sky, L.fogNear * mist, L.fogFar * mist);
     this.hemi.color.copy(L.hemiSky);
     this.hemi.groundColor.copy(L.hemiGround);
     this.hemi.intensity = L.hemiIntensity;
@@ -209,11 +211,11 @@ export class View3D {
     // Tactical overview: nearly straight down, eased in and out with the camera.
     if (this.overviewK > 0.001) {
       const t = (d - this.minDist) / (this.maxDist - this.minDist);
-      const normal = 0.42 + Math.max(0, Math.min(1, t)) * 0.62;
+      const normal = 0.42 + Math.max(0, Math.min(1, t)) * 0.44;
       return normal + (1.42 - normal) * this.overviewK;
     }
     const t = (d - this.minDist) / (this.maxDist - this.minDist);
-    return 0.42 + Math.max(0, Math.min(1, t)) * 0.62;
+    return 0.42 + Math.max(0, Math.min(1, t)) * 0.44;
   }
 
   /** Tactical overview (Wave A): 0 = normal camera, 1 = top-down. */
@@ -231,8 +233,8 @@ export class View3D {
     this.overviewOn = on;
     if (on) {
       this.beforeOverview = { x: this.target.x, z: this.target.z, dist: this.dist, yaw: this.yaw };
+      this.yaw = this.cur.yaw;
       this.fit(undefined, false);
-      this.yaw = Math.round(this.cur.yaw / (Math.PI * 2)) * Math.PI * 2;
     } else if (this.beforeOverview) {
       const b = this.beforeOverview;
       this.target.x = b.x;
@@ -327,20 +329,49 @@ export class View3D {
     if (!this.ground) return;
     const g = this.ground;
     const aspect = this.camera.aspect;
+    const W = this.canvas.clientWidth || 1200;
     const H = this.canvas.clientHeight || 800;
-    const free = Math.max(0.45, (H - this.padding.top - this.padding.bottom) / H);
-    const span = Math.max(g.w * CELL * 0.95, (g.h * CELL * 1.25) * aspect / free);
-    this.dist = Math.min(this.maxDist * (this.overviewOn ? 1.25 : 1), (span / aspect / 2 / Math.tan((this.camera.fov * Math.PI) / 360)) * 1.05);
-    this.yaw = 0;
+    const freeTop = this.padding.top;
+    const freeH = Math.max(H * 0.45, H - this.padding.top - this.padding.bottom);
+    const span = Math.max(g.w * CELL * 0.95, (g.h * CELL * 1.25) * aspect);
+    const maxD = this.maxDist * (this.overviewOn ? 1.25 : 1);
+    this.dist = Math.min(maxD, (span / aspect / 2 / Math.tan((this.camera.fov * Math.PI) / 360)) * 1.05);
+    this.yaw = Math.round(this.yaw / (Math.PI * 2)) * Math.PI * 2;
     const cx = g.w / 2 + (towards ? (towards.x - g.w / 2) * 0.15 : 0);
-    // Shift the field so its centre sits in the middle of the free area, not of the screen.
-    const pitch = this.overviewOn ? 1.42 : this.pitchFor(this.dist);
-    const wpp = (2 * this.dist * Math.tan((this.camera.fov * Math.PI) / 360)) / H;
-    const shiftPx = (this.padding.bottom - this.padding.top) / 2;
-    const dz = (shiftPx * wpp) / Math.max(0.3, Math.sin(pitch));
-    this.target.set(cx * CELL, 0, (g.h / 2 + 0.6) * CELL + dz);
+    this.target.set(cx * CELL, 0, (g.h / 2) * CELL);
+    // Measure the field on screen and adjust: it should fill the free area (between the top
+    // bar and the bottom tray) and sit in its middle.
+    const save = { ...this.cur };
+    const corners: [number, number][] = [
+      [0, 0],
+      [g.w, 0],
+      [0, g.h],
+      [g.w, g.h],
+    ];
+    for (let k = 0; k < 6; k++) {
+      this.cur = { x: this.target.x, z: this.target.z, dist: this.dist, yaw: this.yaw };
+      const pitch = this.overviewOn ? 1.42 : this.pitchFor(this.dist);
+      this.overviewK = this.overviewOn ? 1 : this.overviewK;
+      this.placeCamera();
+      this.camera.updateMatrixWorld();
+      const ps = corners.map(([x, y]) => {
+        const v = new THREE.Vector3(x * CELL, g.standY(x, y), y * CELL).project(this.camera);
+        return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H };
+      });
+      const minX = Math.min(...ps.map((p) => p.x));
+      const maxX = Math.max(...ps.map((p) => p.x));
+      const minY = Math.min(...ps.map((p) => p.y));
+      const maxY = Math.max(...ps.map((p) => p.y));
+      const s = Math.max((maxX - minX) / (W * 0.96), (maxY - minY) / (freeH * 0.94));
+      const wpp = (2 * this.dist * Math.tan((this.camera.fov * Math.PI) / 360)) / H;
+      const off = (minY + maxY) / 2 - (freeTop + freeH / 2);
+      this.target.z += (off * wpp) / Math.max(0.35, Math.sin(pitch));
+      this.dist = Math.min(maxD, Math.max(this.minDist, this.dist * (0.55 + 0.45 * s)));
+    }
     this.clampTarget();
     if (snap) this.cur = { x: this.target.x, z: this.target.z, dist: this.dist, yaw: this.yaw };
+    else this.cur = save;
+    this.placeCamera();
   }
 
   private sweepUntil = 0;

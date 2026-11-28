@@ -138,6 +138,7 @@ export class BattleScreen {
   private tutStart = 0;
   private panelKey = '';
   private moreOpen = false;
+  private formOpen = false;
   private disposed = false;
   private additive = false;
   /** Enemy whose attack preview is up (touch: tap it again to attack). */
@@ -523,6 +524,7 @@ export class BattleScreen {
 
   private select(ids: string[]): void {
     this.pendingAttack = null;
+    this.formOpen = false;
     this.selection = ids.filter((id) => {
       const u = unitById(this.state, id);
       return !!u && u.side === PLAYER && isOnMap(u) && !isRouted(u);
@@ -1178,7 +1180,7 @@ export class BattleScreen {
     const mine = u.side === PLAYER;
     const group = sel.length ? sel : [u];
     const forms = (['line', 'column', 'square', 'shieldwall'] as Formation[]).filter((f) => group.some((x) => formationsOf(x.type).includes(f)));
-    const key = [this.phase, sel.length ? sel.map((x) => x.id).join('+') : `i:${u.id}`, forms.join(','), u.formation === 'line', this.moreOpen, mine].join('|');
+    const key = [this.phase, sel.length ? sel.map((x) => x.id).join('+') : `i:${u.id}`, forms.join(','), u.formation, u.frontage, this.formOpen, this.moreOpen, mine].join('|');
     if (key !== this.panelKey) this.buildPanel(u, group, mine, forms, key);
     this.refreshPanel(u, group, mine);
   }
@@ -1239,23 +1241,39 @@ export class BattleScreen {
         act(r, 'skirmish', 'Skirmish', () => applyCommand(s, { type: 'toggle', unitIds: this.selection, flag: 'skirmish', value: !group.filter((x) => x.type.tags.includes('Evade')).every((x) => x.skirmish) }), () => all((x) => !x.type.tags.includes('Evade') || x.skirmish));
     }
     if (mine && forms.length > 1) {
-      const r = row('shape');
-      const shape = (ico: IconName, label: string, f: Formation | undefined, w: Frontage | undefined, on: () => boolean | 'mixed') =>
-        act(
-          r,
-          ico,
-          label,
-          () => {
-            const res = applyCommand(s, { type: 'shape', unitIds: this.selection, formation: f, frontage: typeof w === 'string' ? w : undefined });
-            if (!res.ok) this.toast(res.reason, 'bad');
-          },
-          on,
-          () => (f && !group.some((x) => formationsOf(x.type).includes(f)) ? `None of these troops can form ${FORMATION_LABEL[f].toLowerCase()}.` : group.some((x) => x.engaged.length) && f === 'square' ? 'Units in melee cannot form square.' : null),
-        );
-      for (const f of forms) shape(FORMATION_ICON[f], FORMATION_LABEL[f], f, undefined, () => all((x) => x.formation === f));
-      if (u.formation === 'line') {
-        shape('wide', 'Wide', undefined, u.frontage === 'wide' ? 'normal' : 'wide', () => all((x) => x.frontage === 'wide'));
-        shape('deep', 'Deep', undefined, u.frontage === 'deep' ? 'normal' : 'deep', () => all((x) => x.frontage === 'deep'));
+      // One "Formation" button (owner: the full list was distracting); it opens the choices.
+      const toggleRow = this.phase === 'battle' ? (this.panel.querySelector('.b3-actions') as HTMLElement | null) ?? row() : row();
+      const cur = FORMATION_LABEL[u.formation] + (u.formation === 'line' && u.frontage !== 'normal' ? ` · ${u.frontage === 'wide' ? 'Wide' : 'Deep'}` : '');
+      const fb = iconButton(FORMATION_ICON[u.formation], `Formation: ${cur}`, `btn small b3-act b3-formbtn${this.formOpen ? ' open' : ''}`, true, 18);
+      fb.querySelector('.lbl')!.textContent = 'Formation';
+      fb.insertAdjacentHTML('beforeend', icon(this.formOpen ? 'chevronUp' : 'chevronDown', 14));
+      fb.setAttribute('aria-expanded', String(this.formOpen));
+      fb.onclick = () => {
+        this.formOpen = !this.formOpen;
+        this.panelKey = '';
+      };
+      toggleRow.append(fb);
+      if (this.formOpen) {
+        const r = row('shape');
+        const shape = (ico: IconName, label: string, f: Formation | undefined, w: Frontage | undefined, on: () => boolean | 'mixed') =>
+          act(
+            r,
+            ico,
+            label,
+            () => {
+              const res = applyCommand(s, { type: 'shape', unitIds: this.selection, formation: f, frontage: typeof w === 'string' ? w : undefined });
+              if (!res.ok) this.toast(res.reason, 'bad');
+              this.formOpen = false;
+              this.panelKey = '';
+            },
+            on,
+            () => (f && !group.some((x) => formationsOf(x.type).includes(f)) ? `None of these troops can form ${FORMATION_LABEL[f].toLowerCase()}.` : group.some((x) => x.engaged.length) && f === 'square' ? 'Units in melee cannot form square.' : null),
+          );
+        for (const f of forms) shape(FORMATION_ICON[f], FORMATION_LABEL[f], f, undefined, () => all((x) => x.formation === f));
+        if (u.formation === 'line') {
+          shape('wide', 'Wide', undefined, u.frontage === 'wide' ? 'normal' : 'wide', () => all((x) => x.frontage === 'wide'));
+          shape('deep', 'Deep', undefined, u.frontage === 'deep' ? 'normal' : 'deep', () => all((x) => x.frontage === 'deep'));
+        }
       }
     }
     const more = el('button', { class: 'b3-more' }, this.moreOpen ? 'Less' : 'Stats and abilities') as HTMLButtonElement;

@@ -167,6 +167,10 @@ export class Armies {
       else if (f.kind === 'banner') {
         fwd = -0.1;
         lat = 0.55;
+      } else if (f.kind === 'pennon') {
+        // A legendary unit's standard rides in the middle of its front rank.
+        fwd = 0.15;
+        lat = 0;
       } else if (f.kind === 'crew') {
         const gun = f.slot % 2;
         const k = Math.floor(f.slot / 2);
@@ -262,7 +266,7 @@ export class Armies {
     const hidden = u.status === 'fled' || unseen;
     const routed = u.cohesion === Cohesion.Routed;
     const speedW = (u.moving ? 2.2 : 1.4) * CELL * 0.35;
-    const mounted = plan.kind === 'cavalry' || plan.kind === 'lightCavalry' || plan.kind === 'chariot' || plan.kind === 'elephant';
+    const mounted = plan.mounted ?? (plan.kind === 'cavalry' || plan.kind === 'lightCavalry' || plan.kind === 'chariot' || plan.kind === 'elephant');
     for (const f of uf.figs) {
       const mesh = this.meshes.get(f.key)!;
       if (f.slot < 0 || hidden) {
@@ -313,7 +317,7 @@ export class Armies {
         tmpQ2.setFromAxisAngle(mounted ? SIDE_AXIS : FWD_AXIS, mounted ? fall : fall);
         tmpQ.multiply(tmpQ2);
         y -= k * 0.05;
-        if (f.kind === 'banner') s = 0;
+        if (f.kind === 'banner' || f.kind === 'pennon') s = 0;
       }
       tmpV.set(f.x, y, f.z);
       tmpS.set(s, s, s);

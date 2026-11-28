@@ -6,7 +6,7 @@ import { merge, part } from './terrain3d';
  * Low-poly soldier models. Each kind is one merged geometry with baked vertex colours, in a
  * blue and a red version, drawn as instanced meshes. Models face +X (east) and stand on y=0.
  */
-export type FigureKind =
+type BaseKind =
   | 'spear'
   | 'sword'
   | 'archer'
@@ -21,6 +21,9 @@ export type FigureKind =
   | 'crew'
   | 'general'
   | 'banner';
+
+/** A base kind, or a historical variant (Wave B: see VARIANTS below). */
+export type FigureKind = string;
 
 export const SIDE_COLORS: Record<Side, { tunic: number; dark: number; trim: number }> = {
   blue: { tunic: 0x2f5d9e, dark: 0x1f3f6e, trim: 0xd9c27a },
@@ -83,7 +86,9 @@ function rider(side: Side, y = 0.53): THREE.BufferGeometry[] {
 
 function build(kind: FigureKind, side: Side): THREE.BufferGeometry {
   const c = SIDE_COLORS[side];
-  switch (kind) {
+  const v = VARIANTS[kind];
+  if (v) return merge(v(side));
+  switch (kind as BaseKind) {
     case 'spear':
       return merge([
         ...footman(side, BRONZE),
@@ -205,6 +210,7 @@ function build(kind: FigureKind, side: Side): THREE.BufferGeometry {
         part(new THREE.ConeGeometry(0.05, 0.12, 4), 0xe0b43a, [0, 1.95, 0]),
       ]);
   }
+  return merge(footman(side));
 }
 
 const cache = new Map<string, THREE.BufferGeometry>();
@@ -230,9 +236,23 @@ export interface FigurePlan {
   extras?: { kind: FigureKind; count: number }[];
   /** Loose order: bigger random offsets. */
   loose: number;
+  /** Horses: the gait and fall animations (defaults by kind). */
+  mounted?: boolean;
 }
 
 export function figurePlan(t: UnitType): FigurePlan {
+  const base = basePlan(t);
+  const v = VARIANT_BY_UNIT[t.id];
+  if (!v) return base;
+  const plan: FigurePlan = { ...base, kind: v.kind, mounted: v.mounted ?? MOUNTED_BASE.has(base.kind), ...(v.plan ?? {}) };
+  // Legendary troops carry their own standard in the front rank.
+  if (v.legendary) plan.extras = [...(plan.extras ?? []), { kind: 'pennon', count: 1 }];
+  return plan;
+}
+
+const MOUNTED_BASE = new Set<FigureKind>(['cavalry', 'lightCavalry', 'chariot', 'elephant']);
+
+function basePlan(t: UnitType): FigurePlan {
   switch (t.symbol) {
     case 'spear':
       return { kind: 'spear', count: 24, files: 8, spacing: 0.42, rankSpacing: 0.42, loose: 0.04 };
@@ -280,3 +300,242 @@ export function figurePlan(t: UnitType): FigurePlan {
       };
   }
 }
+
+// ---------- Historical variants (Wave B) ----------
+//
+// Each troop with a clear historical look gets its own figure, built from a few reusable
+// parts (bodies, helmets, shields, weapons, horse gear). Gameplay types are unchanged:
+// a variant only swaps the figure (and, for deep formations, the rank layout). Team colours
+// stay on tunics, shields or cloth so blue and red still read at a glance. Troops without a
+// variant keep the role figure above.
+
+const GOLD = 0xe0b43a;
+const WHITE = 0xece6d6;
+const WICKER = 0xb8945a;
+const IRON = 0x6f7378;
+const LACQUER = 0x3a2a24;
+
+/** A foot soldier's legs, body and head, without a helmet. */
+function body(side: Side, o: { tunic?: number; legs?: number; skirt?: number } = {}): THREE.BufferGeometry[] {
+  const c = SIDE_COLORS[side];
+  const parts = [
+    part(box(0.09, 0.22, 0.07), o.legs ?? LEATHER, [0, 0.11, 0.05]),
+    part(box(0.09, 0.22, 0.07), o.legs ?? LEATHER, [0, 0.11, -0.05]),
+    part(box(0.14, 0.22, 0.2), o.tunic ?? c.tunic, [0, 0.32, 0]),
+    part(new THREE.IcosahedronGeometry(0.075, 0), SKIN, [0, 0.49, 0]),
+  ];
+  if (o.skirt !== undefined) parts.push(part(box(0.16, 0.08, 0.22), o.skirt, [0, 0.2, 0]));
+  return parts;
+}
+
+// Helmets and hats (on a head at y ≈ 0.49).
+const helm = {
+  corinthian: (crest: number) => [
+    part(new THREE.SphereGeometry(0.085, 6, 4, 0, Math.PI * 2, 0, Math.PI / 1.6), BRONZE, [0, 0.5, 0]),
+    part(box(0.2, 0.06, 0.03), crest, [-0.01, 0.6, 0]),
+  ],
+  crestTransverse: (crest: number) => [
+    part(new THREE.SphereGeometry(0.085, 6, 4, 0, Math.PI * 2, 0, Math.PI / 1.6), BRONZE, [0, 0.5, 0]),
+    part(box(0.03, 0.07, 0.22), crest, [0, 0.6, 0]),
+  ],
+  phrygian: () => [part(new THREE.ConeGeometry(0.085, 0.14, 6), BRONZE, [0.015, 0.56, 0], [0, 0, -0.35])],
+  galea: (crest: number) => [
+    part(new THREE.SphereGeometry(0.085, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2), METAL, [0, 0.52, 0]),
+    part(box(0.04, 0.05, 0.03), crest, [0, 0.61, 0]),
+    part(box(0.05, 0.08, 0.18), METAL, [0, 0.47, 0]),
+  ],
+  nasal: () => [part(new THREE.ConeGeometry(0.085, 0.13, 6), IRON, [0, 0.56, 0]), part(box(0.015, 0.06, 0.015), IRON, [0.08, 0.49, 0])],
+  great: () => [part(cyl(0.08, 0.08, 0.13, 6), METAL, [0, 0.52, 0])],
+  kettle: () => [part(cyl(0.14, 0.14, 0.015, 8), IRON, [0, 0.53, 0]), part(new THREE.SphereGeometry(0.075, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), IRON, [0, 0.53, 0])],
+  morion: (plume?: number) => [
+    part(new THREE.SphereGeometry(0.09, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), METAL, [0, 0.53, 0]),
+    part(box(0.24, 0.015, 0.14), METAL, [0, 0.53, 0]),
+    part(box(0.12, 0.04, 0.012), METAL, [0, 0.6, 0]),
+    ...(plume !== undefined ? [part(box(0.05, 0.1, 0.03), plume, [-0.05, 0.66, 0], [0, 0, 0.5])] : []),
+  ],
+  beret: (c: number) => [part(cyl(0.12, 0.1, 0.05, 8), c, [0, 0.56, 0], [0, 0, 0.15]), part(box(0.16, 0.02, 0.02), WHITE, [-0.06, 0.62, 0.05], [0, 0.4, 0.6])],
+  bork: () => [part(cyl(0.07, 0.08, 0.2, 6), WHITE, [-0.02, 0.62, 0], [0, 0, 0.25]), part(box(0.14, 0.18, 0.03), WHITE, [-0.1, 0.55, 0], [0, 0, 0.5])],
+  kabuto: () => [
+    part(new THREE.SphereGeometry(0.09, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), LACQUER, [0, 0.52, 0]),
+    part(cyl(0.13, 0.15, 0.03, 8), LACQUER, [0, 0.5, 0], [0, 0, 0.25]),
+    part(new THREE.TorusGeometry(0.06, 0.01, 3, 8, Math.PI), GOLD, [0.06, 0.6, 0], [0, Math.PI / 2, 0]),
+  ],
+  jingasa: () => [part(new THREE.ConeGeometry(0.15, 0.07, 8), LACQUER, [0, 0.57, 0])],
+  turban: () => [part(new THREE.IcosahedronGeometry(0.085, 0), WHITE, [0, 0.55, 0], [0, 0, 0], [1, 0.8, 1]), part(new THREE.ConeGeometry(0.03, 0.1, 4), METAL, [0, 0.65, 0])],
+  furHat: () => [part(new THREE.ConeGeometry(0.08, 0.14, 6), 0x7a5a3a, [0, 0.58, 0]), part(cyl(0.09, 0.09, 0.04, 6), 0x4a3524, [0, 0.52, 0])],
+  wig: () => [part(box(0.1, 0.1, 0.17), 0x2a221c, [-0.015, 0.5, 0])],
+  feathers: (c: number) => [part(new THREE.ConeGeometry(0.05, 0.16, 4), c, [-0.02, 0.62, 0.05], [0.4, 0, 0.2]), part(new THREE.ConeGeometry(0.05, 0.16, 4), 0x3f8a5a, [-0.02, 0.62, -0.05], [-0.4, 0, 0.2]), part(box(0.12, 0.05, 0.18), GOLD, [0, 0.54, 0])],
+  cap: () => [part(new THREE.SphereGeometry(0.08, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), 0x6a5a3a, [0, 0.52, 0])],
+};
+
+// Shields (held on the left, +z side).
+const shieldOf = {
+  aspis: (side: Side, rim = BRONZE) => [part(cyl(0.17, 0.17, 0.03, 10), rim, [0.08, 0.33, 0.13], [Math.PI / 2, 0, 0]), part(cyl(0.12, 0.12, 0.035, 10), SIDE_COLORS[side].tunic, [0.08, 0.33, 0.135], [Math.PI / 2, 0, 0])],
+  scutum: (side: Side, trim = SIDE_COLORS[side].trim) => [
+    part(new THREE.CylinderGeometry(0.2, 0.2, 0.42, 8, 1, true, -0.6, 1.2), SIDE_COLORS[side].tunic, [-0.05, 0.3, 0.02], [0, Math.PI / 2, 0]),
+    part(new THREE.IcosahedronGeometry(0.035, 0), trim, [0.11, 0.3, 0.13]),
+  ],
+  kite: (side: Side) => [part(new THREE.ConeGeometry(0.13, 0.42, 4), SIDE_COLORS[side].tunic, [0.08, 0.3, 0.13], [Math.PI, 0, 0], [1, 1, 0.25])],
+  heater: (side: Side, mark?: number) => [
+    part(box(0.03, 0.22, 0.17), SIDE_COLORS[side].tunic, [0.08, 0.36, 0.13]),
+    ...(mark !== undefined ? [part(box(0.035, 0.2, 0.04), mark, [0.08, 0.36, 0.13]), part(box(0.035, 0.04, 0.15), mark, [0.08, 0.4, 0.13])] : []),
+  ],
+  tall: (side: Side) => [part(box(0.03, 0.38, 0.18), SIDE_COLORS[side].dark, [0.08, 0.32, 0.13]), part(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 8, 1, false, 0, Math.PI), SIDE_COLORS[side].dark, [0.08, 0.51, 0.13], [0, 0, Math.PI / 2])],
+  spara: () => [part(box(0.03, 0.55, 0.32), WICKER, [0.22, 0.3, 0.02])],
+  pavise: (side: Side) => [part(box(0.03, 0.5, 0.26), SIDE_COLORS[side].tunic, [-0.14, 0.32, 0], [0, 0, 0.2]), part(box(0.035, 0.08, 0.27), SIDE_COLORS[side].trim, [-0.14, 0.45, 0], [0, 0, 0.2])],
+  chimalli: (side: Side) => [part(cyl(0.13, 0.13, 0.03, 10), SIDE_COLORS[side].tunic, [0.08, 0.33, 0.13], [Math.PI / 2, 0, 0]), part(box(0.03, 0.04, 0.26), GOLD, [0.08, 0.2, 0.13])],
+};
+
+// Weapons.
+const spearUp = (len = 1.0) => [part(cyl(0.012, 0.012, len, 4), WOOD, [0.1, 0.5, -0.1], [0, 0, -0.25]), part(new THREE.ConeGeometry(0.025, 0.08, 4), METAL, [0.1 + len * 0.12, 0.48 + len * 0.48, -0.1], [0, 0, -0.25])];
+const pikeLevel = (len: number, tilt = -1.25) => {
+  const dx = Math.sin(-tilt) * len * 0.5;
+  const dy = Math.cos(-tilt) * len * 0.5;
+  return [part(cyl(0.012, 0.012, len, 4), WOOD, [dx * 0.85, 0.42 + dy * 0.85, -0.05], [0, 0, tilt]), part(new THREE.ConeGeometry(0.025, 0.1, 4), METAL, [dx * 1.75, 0.42 + dy * 1.75, -0.05], [0, 0, tilt])];
+};
+const sword = () => [part(box(0.2, 0.025, 0.025), METAL, [0.14, 0.3, -0.12])];
+const axe = () => [part(cyl(0.012, 0.012, 0.8, 4), WOOD, [0.06, 0.45, -0.1], [0, 0, -0.2]), part(box(0.09, 0.12, 0.02), METAL, [0.13, 0.83, -0.1])];
+const bow = (r = 0.2) => [part(new THREE.TorusGeometry(r, 0.012, 3, 8, Math.PI), WOOD, [0.12, 0.34, 0.02], [0, Math.PI / 2, Math.PI / 2])];
+const crossbow = () => [part(box(0.32, 0.03, 0.04), WOOD, [0.15, 0.36, 0], [0, 0, 0.15]), part(box(0.03, 0.02, 0.3), WOOD, [0.28, 0.38, 0])];
+const musket = (len = 0.5) => [part(box(len, 0.03, 0.03), WOOD, [0.12, 0.42, -0.08], [0, 0, 0.9])];
+const quiver = () => [part(box(0.06, 0.2, 0.06), LEATHER, [-0.1, 0.38, 0])];
+const cloak = (c: number) => [part(box(0.03, 0.3, 0.22), c, [-0.09, 0.31, 0])];
+const sashimono = (side: Side) => [part(cyl(0.008, 0.008, 0.45, 3), WOOD, [-0.1, 0.62, 0]), part(box(0.012, 0.22, 0.12), SIDE_COLORS[side].tunic, [-0.1, 0.72, 0.065])];
+
+/** A horse with optional cloth (caparison) or armour (barding). */
+function mount(color: number, o: { cloth?: number; trim?: number; barding?: boolean; sc?: number } = {}): THREE.BufferGeometry[] {
+  const sc = o.sc ?? 1;
+  const parts = horse(o.barding ? IRON : color, sc);
+  if (o.cloth !== undefined) {
+    parts.push(part(box(0.66 * sc, 0.26, 0.26), o.cloth, [0, 0.38, 0]));
+    if (o.trim !== undefined) parts.push(part(box(0.67 * sc, 0.04, 0.27), o.trim, [0, 0.26, 0]));
+  }
+  return parts;
+}
+
+/** A rider's body; the helmet goes on at y + 0.28. */
+function riderBody(side: Side, o: { tunic?: number; y?: number } = {}): THREE.BufferGeometry[] {
+  const y = o.y ?? 0.53;
+  return [
+    part(box(0.14, 0.22, 0.18), o.tunic ?? SIDE_COLORS[side].tunic, [0, y + 0.11, 0]),
+    part(new THREE.IcosahedronGeometry(0.07, 0), SKIN, [0, y + 0.28, 0]),
+    part(box(0.2, 0.05, 0.24), SIDE_COLORS[side].dark, [-0.02, y, 0]),
+  ];
+}
+/** Helmet parts are built for a foot soldier's head (0.49): lift them onto a rider's (0.81). */
+const onRider = (parts: THREE.BufferGeometry[], dy = 0.32) => parts.map((g) => g.translate(0, dy, 0));
+const lance = (len = 1.2) => [part(cyl(0.012, 0.012, len, 4), WOOD, [0.28, 0.76, -0.12], [0, 0, -1.25])];
+
+type Builder = (side: Side) => THREE.BufferGeometry[];
+
+const VARIANTS: Record<string, Builder> = {
+  egyptian: (s) => [...body(s, { skirt: WHITE }), ...helm.wig(), ...shieldOf.tall(s), ...spearUp()],
+  hoplite: (s) => [...body(s), ...helm.corinthian(SIDE_COLORS[s].trim), ...shieldOf.aspis(s), ...spearUp(1.05)],
+  spartan: (s) => [...body(s), ...cloak(SIDE_COLORS[s].dark), ...helm.crestTransverse(0xa8322c), ...shieldOf.aspis(s), ...spearUp(1.05)],
+  sarissa: (s) => [...body(s), ...helm.phrygian(), part(cyl(0.09, 0.09, 0.03, 8), SIDE_COLORS[s].dark, [0.06, 0.34, 0.1], [Math.PI / 2, 0, 0]), ...pikeLevel(2.8, -1.15)],
+  byzantine: (s) => [...body(s), ...helm.nasal(), ...shieldOf.kite(s), ...spearUp()],
+  schiltron: (s) => [...body(s, { tunic: SIDE_COLORS[s].dark }), ...helm.kettle(), ...pikeLevel(1.9)],
+  legionary: (s) => [...body(s), part(box(0.15, 0.12, 0.21), METAL, [0, 0.37, 0]), ...helm.galea(SIDE_COLORS[s].trim), ...shieldOf.scutum(s), ...sword()],
+  legioX: (s) => [...body(s), part(box(0.15, 0.12, 0.21), METAL, [0, 0.37, 0]), ...helm.galea(GOLD), ...shieldOf.scutum(s, GOLD), part(box(0.01, 0.03, 0.36), GOLD, [0.15, 0.4, 0.06]), ...sword()],
+  menAtArms: (s) => [...body(s), part(box(0.15, 0.16, 0.21), IRON, [0, 0.34, 0]), ...helm.nasal(), ...shieldOf.kite(s), ...sword()],
+  varangian: (s) => [...body(s), part(box(0.15, 0.16, 0.21), IRON, [0, 0.34, 0]), ...helm.nasal(), ...shieldOf.aspis(s, IRON), ...axe()],
+  plateFoot: (s) => [...body(s, { tunic: METAL, legs: METAL }), part(box(0.02, 0.2, 0.18), SIDE_COLORS[s].tunic, [0.075, 0.3, 0]), ...helm.great(), part(cyl(0.012, 0.012, 0.9, 4), WOOD, [0.12, 0.48, -0.1], [0, 0, -0.2]), part(box(0.1, 0.06, 0.02), METAL, [0.2, 0.9, -0.1])],
+  crossbowman: (s) => [...body(s), ...helm.kettle(), ...crossbow(), ...quiver()],
+  genoese: (s) => [...body(s), ...helm.kettle(), ...crossbow(), ...shieldOf.pavise(s)],
+  longbowman: (s) => [...body(s), ...helm.cap(), ...bow(0.3), ...quiver()],
+  longbowElite: (s) => [...body(s, { tunic: WHITE }), part(box(0.02, 0.2, 0.06), SIDE_COLORS[s].tunic, [0.075, 0.32, 0]), ...helm.kettle(), ...bow(0.32), ...quiver()],
+  sparabara: (s) => [...body(s), ...helm.cap(), ...shieldOf.spara(), ...bow(0.18)],
+  pikeman: (s) => [...body(s), part(box(0.15, 0.12, 0.21), METAL, [0, 0.37, 0]), ...helm.morion(), ...pikeLevel(2.2)],
+  landsknecht: (s) => [...body(s, { legs: SIDE_COLORS[s].trim }), part(box(0.16, 0.08, 0.23), SIDE_COLORS[s].trim, [0, 0.38, 0]), ...helm.beret(SIDE_COLORS[s].dark), ...pikeLevel(2.2)],
+  arquebusier: (s) => [...body(s), ...helm.morion(SIDE_COLORS[s].trim), ...musket(), part(box(0.06, 0.08, 0.2), 0xe8e0cc, [0.01, 0.38, 0])],
+  janissary: (s) => [...body(s, { tunic: SIDE_COLORS[s].tunic }), part(box(0.16, 0.06, 0.22), GOLD, [0, 0.24, 0]), ...helm.bork(), ...musket(0.62)],
+  samurai: (s) => [...body(s, { tunic: LACQUER }), part(box(0.15, 0.12, 0.22), SIDE_COLORS[s].tunic, [0, 0.36, 0]), ...helm.kabuto(), ...sashimono(s), part(box(0.24, 0.02, 0.02), METAL, [0.16, 0.36, -0.1], [0, 0, 0.5])],
+  mexica: (s) => [...body(s, { tunic: WHITE }), ...helm.feathers(SIDE_COLORS[s].tunic), ...shieldOf.chimalli(s), part(box(0.24, 0.04, 0.05), 0x3a2a1e, [0.15, 0.32, -0.12])],
+  eagleJaguar: (s) => [...body(s), part(new THREE.ConeGeometry(0.09, 0.1, 5), 0xc89a3a, [0.03, 0.57, 0], [0, 0, -0.6]), ...helm.feathers(SIDE_COLORS[s].trim), ...shieldOf.chimalli(s), part(box(0.24, 0.04, 0.05), 0x3a2a1e, [0.15, 0.32, -0.12])],
+  // Horse.
+  companion: (s) => [...mount(HORSE[2]!, { cloth: SIDE_COLORS[s].dark, trim: GOLD }), ...riderBody(s), ...onRider([part(new THREE.SphereGeometry(0.09, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), GOLD, [0, 0.5, 0]), part(cyl(0.12, 0.12, 0.015, 8), GOLD, [0, 0.5, 0])]), ...lance(1.3)],
+  cataphract: (s) => [...mount(HORSE[0]!, { barding: true }), ...riderBody(s, { tunic: METAL }), part(box(0.02, 0.12, 0.2), SIDE_COLORS[s].tunic, [0.075, 0.66, 0]), ...onRider(helm.great()), ...lance(1.4)],
+  knight: (s) => [...mount(HORSE[0]!, { cloth: SIDE_COLORS[s].tunic, trim: SIDE_COLORS[s].trim }), ...riderBody(s), ...onRider(helm.great()), ...onRider(shieldOf.heater(s), 0.3), ...lance(1.35)],
+  crusader: (s) => [...mount(0xe8e2d4, { cloth: SIDE_COLORS[s].tunic, trim: WHITE }), ...riderBody(s, { tunic: WHITE }), part(box(0.02, 0.16, 0.05), SIDE_COLORS[s].tunic, [0.075, 0.65, 0]), part(box(0.02, 0.05, 0.16), SIDE_COLORS[s].tunic, [0.075, 0.69, 0]), ...onRider(helm.great()), ...lance(1.35)],
+  plateKnight: (s) => [...mount(HORSE[1]!, { barding: true, cloth: SIDE_COLORS[s].tunic }), ...riderBody(s, { tunic: METAL }), ...onRider(helm.great()), part(box(0.05, 0.12, 0.04), SIDE_COLORS[s].trim, [-0.04, 0.98, 0], [0, 0, 0.4]), ...lance(1.4)],
+  mamluk: (s) => [...mount(HORSE[1]!, { cloth: SIDE_COLORS[s].dark, trim: GOLD }), ...riderBody(s), ...onRider(helm.turban()), ...lance(1.2), part(cyl(0.1, 0.1, 0.03, 8), SIDE_COLORS[s].tunic, [-0.02, 0.62, 0.12], [Math.PI / 2, 0, 0])],
+  sipahi: (s) => [...mount(HORSE[1]!, { sc: 0.9 }), ...riderBody(s, { y: 0.5 }), ...onRider(helm.turban(), 0.29), ...lance(1.1)],
+  horseArcher: (s) => [...mount(HORSE[1]!, { sc: 0.9 }), ...riderBody(s, { y: 0.5 }), ...onRider(helm.furHat(), 0.29), part(new THREE.TorusGeometry(0.16, 0.012, 3, 8, Math.PI), WOOD, [0.08, 0.7, 0.05], [0, Math.PI / 2, Math.PI / 2])],
+  scythed: (s) => {
+    const parts = merge([...horse(HORSE[0]!).map((g) => g.translate(0.55, 0, 0.16)), ...horse(HORSE[2]!).map((g) => g.translate(0.55, 0, -0.16))]);
+    return [
+      parts,
+      part(box(0.42, 0.25, 0.5), SIDE_COLORS[s].tunic, [-0.15, 0.45, 0]),
+      part(cyl(0.24, 0.24, 0.04, 8), WOOD, [-0.15, 0.24, 0.29], [Math.PI / 2, 0, 0]),
+      part(cyl(0.24, 0.24, 0.04, 8), WOOD, [-0.15, 0.24, -0.29], [Math.PI / 2, 0, 0]),
+      part(box(0.04, 0.03, 0.5), METAL, [-0.15, 0.24, 0.56]),
+      part(box(0.04, 0.03, 0.5), METAL, [-0.15, 0.24, -0.56]),
+      part(box(0.6, 0.04, 0.04), WOOD, [0.2, 0.36, 0]),
+      part(box(0.12, 0.24, 0.14), SIDE_COLORS[s].tunic, [-0.18, 0.7, 0]),
+      part(new THREE.IcosahedronGeometry(0.07, 0), SKIN, [-0.18, 0.88, 0]),
+    ];
+  },
+  // A legendary unit's standard: a tall pole, a swallow-tailed pennon, a gold finial.
+  pennon: (s) => [
+    part(cyl(0.02, 0.02, 2.3, 4), WOOD, [0, 1.15, 0]),
+    part(box(0.02, 0.32, 0.5), SIDE_COLORS[s].tunic, [0, 1.98, 0.26]),
+    part(box(0.022, 0.12, 0.18), SIDE_COLORS[s].tunic, [0, 1.92, 0.58]),
+    part(box(0.025, 0.05, 0.52), GOLD, [0, 1.82, 0.26]),
+    part(new THREE.OctahedronGeometry(0.09, 0), GOLD, [0, 2.38, 0]),
+  ],
+};
+
+interface VariantSpec {
+  kind: string;
+  legendary?: boolean;
+  mounted?: boolean;
+  plan?: Partial<Pick<FigurePlan, 'count' | 'files' | 'spacing' | 'rankSpacing' | 'loose'>>;
+}
+
+/** Era troops with their own look (by troop id); others keep the role figure. */
+const VARIANT_BY_UNIT: Record<string, VariantSpec> = {
+  bronzeAgeSpearmen: { kind: 'egyptian' },
+  antiquitySpearmen: { kind: 'hoplite' },
+  hoplitePhalanx: { kind: 'hoplite', plan: { files: 8, count: 32, rankSpacing: 0.36 } },
+  spartanHoplites: { kind: 'spartan', plan: { files: 8, count: 32, rankSpacing: 0.36 } },
+  thebanSacredBand: { kind: 'hoplite', plan: { files: 6, count: 30, rankSpacing: 0.34 } },
+  macedonianPhalanx: { kind: 'sarissa', plan: { files: 6, count: 36, spacing: 0.36, rankSpacing: 0.3 } },
+  hellenisticPhalanx: { kind: 'sarissa', plan: { files: 6, count: 36, spacing: 0.36, rankSpacing: 0.3 } },
+  companionCavalry: { kind: 'companion', legendary: true },
+  persianShieldArchers: { kind: 'sparabara' },
+  scythedChariots: { kind: 'scythed' },
+  romanLegionaries: { kind: 'legionary', plan: { files: 8, count: 24, spacing: 0.46, rankSpacing: 0.48 } },
+  legioX: { kind: 'legioX', legendary: true, plan: { files: 8, count: 24, spacing: 0.46, rankSpacing: 0.48 } },
+  cataphracts: { kind: 'cataphract' },
+  frankishHeavyInfantry: { kind: 'menAtArms' },
+  byzantineSpearmen: { kind: 'byzantine' },
+  varangianGuard: { kind: 'varangian' },
+  normanKnights: { kind: 'knight' },
+  seljukHeavyCavalry: { kind: 'mamluk' },
+  crusaderKnights: { kind: 'crusader', legendary: true },
+  turkicHorseArchers: { kind: 'horseArcher' },
+  parthianHorseArchers: { kind: 'horseArcher' },
+  mongolHorseArchers: { kind: 'horseArcher' },
+  medievalArchers: { kind: 'longbowman' },
+  medievalCrossbowmen: { kind: 'crossbowman' },
+  genoeseCrossbowmen: { kind: 'genoese' },
+  feudalKnights: { kind: 'knight' },
+  teutonicKnights: { kind: 'crusader' },
+  mamlukCavalry: { kind: 'mamluk' },
+  scottishSchiltron: { kind: 'schiltron', plan: { files: 7, count: 30, rankSpacing: 0.34 } },
+  longbowmen: { kind: 'longbowman' },
+  dismountedMenAtArms: { kind: 'plateFoot' },
+  englishLongbowElite: { kind: 'longbowElite', legendary: true },
+  explorationPikemen: { kind: 'pikeman' },
+  swissPikemen: { kind: 'pikeman', plan: { files: 7, count: 32, rankSpacing: 0.34 } },
+  landsknechts: { kind: 'landsknecht', plan: { files: 7, count: 30, rankSpacing: 0.36 } },
+  explorationArquebusiers: { kind: 'arquebusier' },
+  spanishArquebusiers: { kind: 'arquebusier' },
+  explorationMenAtArms: { kind: 'plateKnight' },
+  gendarmes: { kind: 'plateKnight' },
+  sipahis: { kind: 'sipahi' },
+  janissaries: { kind: 'janissary', legendary: true },
+  samurai: { kind: 'samurai' },
+  mexicaWarriors: { kind: 'mexica', plan: { loose: 0.1 } },
+  eagleJaguarWarriors: { kind: 'eagleJaguar', plan: { loose: 0.1 } },
+};

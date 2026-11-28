@@ -1,9 +1,10 @@
 import type { CampaignBattle } from '../content/campaign/types';
+import { defaultProfile, PILOTS, type VisualProfile } from './profiles';
 
 /** The look of a battlefield's ground, trees and light (BattleQuest 3D). */
 export type BiomeId = 'green' | 'mediterranean' | 'arid' | 'desert' | 'forest';
 
-export type TreeKind = 'broadleaf' | 'pine' | 'olive' | 'palm';
+export type TreeKind = 'broadleaf' | 'pine' | 'olive' | 'palm' | 'cedar';
 
 export interface Biome {
   id: BiomeId;
@@ -27,6 +28,8 @@ export interface Biome {
   skirtTrees: number;
   grassTufts: number;
   tuft: number;
+  /** Wave B: the land around the field, the horizon and regional buildings. */
+  profile?: VisualProfile;
 }
 
 export const BIOMES: Record<BiomeId, Biome> = {
@@ -173,7 +176,15 @@ const BY_BATTLE: Record<string, BiomeId> = {
   adrianople: 'green',
 };
 
-export function biomeFor(b: Pick<CampaignBattle, 'id' | 'lat' | 'lon' | 'biome'> | null): Biome {
+export function biomeFor(b: Pick<CampaignBattle, 'id' | 'lat' | 'lon' | 'biome' | 'age'> | null): Biome {
+  const base = baseBiome(b);
+  if (!b) return { ...base, profile: defaultProfile(base.id, 2, 45, 10) };
+  const pilot = PILOTS[b.id];
+  const profile = pilot?.profile ?? defaultProfile(base.id, b.age, b.lat, b.lon);
+  return { ...base, ...(pilot?.palette ?? {}), profile } as Biome;
+}
+
+function baseBiome(b: Pick<CampaignBattle, 'id' | 'lat' | 'lon' | 'biome'> | null): Biome {
   if (!b) return BIOMES.green;
   if (b.biome) return BIOMES[b.biome];
   const id = BY_BATTLE[b.id];
