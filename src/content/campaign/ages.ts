@@ -172,7 +172,8 @@ export const AGES: Age[] = [
     years: '1476–1600',
     from: 1476,
     to: 1600,
-    region: { west: -105, east: 145, south: 10, north: 55 },
+    // South to 12° S for Cajamarca (7.2° S), in the Andes.
+    region: { west: -105, east: 145, south: -12, north: 55 },
     emblem: 'ship',
     battles: AGE5.main,
     optional: AGE5.optional,
