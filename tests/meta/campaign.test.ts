@@ -93,10 +93,11 @@ describe('ages', () => {
     const p = antiquityOpen();
     for (const id of AGES[1]!.battles) p.battles[id] = { stars: 3, wins: 1, plays: 1 };
     expect(isAgeUnlocked(p, 1)).toBe(true);
-    // Age 2 is playable now (BattleQuest 3D); Age 3 is the first one still in preparation.
-    for (const id of AGES[2]!.battles) p.battles[id] = { stars: 3, wins: 1, plays: 1 };
-    expect(AGES[3]!.status).toBe('inPreparation');
-    expect(isAgeUnlocked(p, 3)).toBe(false);
+    // Every age before the first one in preparation is won: that age still stays shut.
+    const next = AGES.findIndex((a) => a.status === 'inPreparation');
+    for (const a of AGES.slice(1, next)) for (const id of a.battles) p.battles[id] = { stars: 3, wins: 1, plays: 1 };
+    expect(next).toBeGreaterThan(1);
+    expect(isAgeUnlocked(p, next)).toBe(false);
   });
 
   it('progress counts battles won and stars against the totals', () => {

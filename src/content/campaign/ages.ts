@@ -113,7 +113,8 @@ export const AGES: Age[] = [
     years: '451–1176',
     from: 451,
     to: 1176,
-    region: { west: -8, east: 46, south: 30, north: 58 },
+    // East to 75° for Talas (751), on the river Talas in today's Kazakhstan and Kyrgyzstan.
+    region: { west: -8, east: 75, south: 30, north: 58 },
     emblem: 'crown',
     battles: AGE3.main,
     optional: AGE3.optional,
