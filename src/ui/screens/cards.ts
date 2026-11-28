@@ -5,6 +5,7 @@ import { commandRadiusForRank, scaled, type Rarity } from '../../core/generals';
 import type { Side, UnitStats } from '../../core/types';
 import { armyPower, generalPower } from '../../meta/army';
 import { el, TAG_TEXT } from '../hud';
+import { generalArt, troopArt } from '../art';
 import { unitIcon } from '../icons';
 import { html, initials, RARITY_LABEL } from './common';
 
@@ -93,7 +94,7 @@ export function troopHeader(def: EraUnitDef, level: number, side: Side = 'blue')
   return el(
     'div',
     { class: 'mini-head' },
-    html(unitIcon(t.symbol, side, 44, level)),
+    artThumb(troopArt(def.id), unitIcon(t.symbol, side, 26, level), unitIcon(t.symbol, side, 44, level)),
     el(
       'div',
       { class: 'mini-text' },
@@ -145,7 +146,9 @@ export function generalHeader(g: GeneralEntry, rank: number): HTMLElement {
   return el(
     'div',
     { class: 'mini-head' },
-    el('span', { class: 'medallion' }, initials(g.name)),
+    generalArt(g.id)
+      ? el('span', { class: 'art-thumb portrait' }, el('img', { src: generalArt(g.id)!, alt: '', loading: 'lazy' }))
+      : el('span', { class: 'medallion' }, initials(g.name)),
     el(
       'div',
       { class: 'mini-text' },
@@ -182,4 +185,12 @@ export function generalDetails(g: GeneralEntry, rank: number): HTMLElement {
     ),
     el('small', {}, `${g.era} · command radius ${commandRadiusForRank(rank)}`),
   );
+}
+
+/** The card art with the troop's badge in its corner; just the badge if there is no art. */
+export function artThumb(url: string | undefined, badge: string, fallback: string): HTMLElement {
+  if (!url) return html(fallback);
+  const box = el('span', { class: 'art-thumb' }, el('img', { src: url, alt: '', loading: 'lazy' }));
+  box.append(html(`<span class="art-badge">${badge}</span>`));
+  return box;
 }

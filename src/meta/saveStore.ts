@@ -10,10 +10,13 @@ export interface SaveStore {
   clear(): void;
 }
 
-/** The key keeps its v1 name so existing saves are found; the profile carries its own version. */
-const KEY = 'battlequest.profile.v1';
+/**
+ * BattleQuest 3D keeps its own save, apart from BattleQuest's (both games are served from the
+ * same site, so they share browser storage). The profile carries its own version.
+ */
+const KEY = 'battlequest3d.profile.v1';
 /** A save that can't be read is copied here before a new profile replaces it. */
-const BACKUP_KEY = 'battlequest.profile.unreadable';
+const BACKUP_KEY = 'battlequest3d.profile.unreadable';
 
 export class LocalSaveStore implements SaveStore {
   load(): Profile | null {

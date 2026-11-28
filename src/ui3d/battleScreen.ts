@@ -21,6 +21,8 @@ import type { RtTutorialStep } from '../rt/tutorials';
 import type { P2, RtEvent, RtState, RtUnit } from '../rt/types';
 import type { Biome } from '../render3d/biome';
 import type { Ghost, OverlayState, View3D } from '../render3d/view3d';
+import { generalArt, troopArt } from '../ui/art';
+import { sound } from './sound';
 import { el } from '../ui/hud';
 import { attackLine, infoCard, RT_TAG_TEXT } from './info';
 
@@ -34,6 +36,9 @@ export interface BattleScreenOpts {
   deployZone?: { x: number; y: number }[];
   tutorial?: RtTutorialStep[];
   objective?: (s: RtState) => string;
+  /** Title card lines: "490 BC · Antiquity" and the tactical problem. */
+  subtitle?: string;
+  problem?: string;
   onEnd: (s: RtState) => void;
   onExit: (s: RtState) => void;
 }
@@ -122,9 +127,60 @@ export class BattleScreen {
     this.bindInput();
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
-    if (this.phase === 'deploy')
-      this.say('Deployment: tap a unit, then tap inside the blue zone to place it. Hold and drag to set its facing.');
-    else this.showTutorial();
+    this.view.sweep();
+    this.intro();
+    sound.unlock();
+    sound.startAmbient(this.state.conditions.weather === 'rain', this.state.conditions.wind);
+    if (this.phase === 'battle') sound.horn();
+  }
+
+  /** The title card: battle, year and conditions, the problem; it fades out by itself. */
+  private intro(): void {
+    const c = this.state.conditions;
+    const card = el(
+      'div',
+      { class: 'b3-intro' },
+      el('h1', {}, this.opts.title),
+      el('p', { class: 'sub' }, [this.opts.subtitle, conditionsText(c)].filter(Boolean).join(' · ')),
+      ...(this.opts.problem ? [el('p', { class: 'problem' }, this.opts.problem)] : []),
+    );
+    this.root.append(card);
+    requestAnimationFrame(() => card.classList.add('in'));
+    const done = () => {
+      if (!card.isConnected) return;
+      card.classList.remove('in');
+      card.classList.add('out');
+      window.setTimeout(() => {
+        card.remove();
+        if (this.disposed) return;
+        if (this.phase === 'deploy')
+          this.say('Deployment: tap a unit, then tap inside the blue zone to place it. Hold and drag to set its facing.');
+        else this.showTutorial();
+      }, 600);
+    };
+    card.addEventListener('pointerdown', done);
+    window.setTimeout(done, 3400);
+  }
+
+  /** The end: the result and why, while the camera slowly circles the field. */
+  private ending(winner: Side | null, reason: string): void {
+    const won = winner === PLAYER;
+    const title = won ? 'Victory' : winner ? 'Defeat' : 'Draw';
+    const why: Record<string, [string, string]> = {
+      armyBroken: ['The enemy army has broken.', 'Your army has broken.'],
+      generalFell: ['The enemy general has fallen.', 'Your general has fallen.'],
+      heldOut: ['You held the field.', 'They held the field.'],
+      turnLimit: ['Night falls on an undecided field.', 'Night falls on an undecided field.'],
+      conceded: ['The enemy left the field.', 'You left the field.'],
+    };
+    const line = (why[reason] ?? ['', ''])[won ? 0 : 1];
+    const card = el('div', { class: `b3-ending ${won ? 'won' : winner ? 'lost' : 'draw'}` }, el('h1', {}, title), el('p', {}, line));
+    this.root.append(card);
+    requestAnimationFrame(() => card.classList.add('in'));
+    this.say(null);
+    if (won) sound.fanfare();
+    else sound.lament();
+    sound.stopAmbient();
   }
 
   dispose(): void {
@@ -132,6 +188,7 @@ export class BattleScreen {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
     window.clearTimeout(this.endTimer);
+    sound.stopAmbient();
     this.unbind();
     this.root.remove();
     this.view.showZone(null);
@@ -157,6 +214,13 @@ export class BattleScreen {
     mk('❚❚', 'Pause', () => this.setPaused(!this.paused));
     mk('1×', 'Normal speed', () => this.setSpeed(1));
     mk('2×', 'Fast', () => this.setSpeed(2));
+    const mute = el('button', { class: 'btn b3-speed', 'aria-label': 'Sound' }, sound.muted ? '🔇' : '🔊') as HTMLButtonElement;
+    mute.onclick = () => {
+      sound.unlock();
+      sound.setMuted(!sound.muted);
+      mute.textContent = sound.muted ? '🔇' : '🔊';
+    };
+    speeds.append(mute);
     this.top.append(menuBtn, title, weather, this.clock, this.losses, speeds);
     const bottom = el('div', { class: 'b3-bottom' });
     const all = el('button', { class: 'btn b3-all' }, 'All') as HTMLButtonElement;
@@ -195,7 +259,10 @@ export class BattleScreen {
     }
     for (const u of this.ownUnits()) {
       const c = el('button', { class: 'b3-card' });
-      c.innerHTML = `${badgeSvg(u.type.symbol, u.side, 34, u.type.level ?? 1)}<div class="hp"><i></i></div><span class="st"></span>`;
+      const art = troopArt(u.type.id) ?? (u.type.symbol === 'general' ? generalArt(this.state.sides[u.side].general?.generalId ?? '') : undefined);
+      c.innerHTML = art
+        ? `<img class="art" src="${art}" alt=""><span class="corner">${badgeSvg(u.type.symbol, u.side, 20, u.type.level ?? 1)}</span><div class="hp"><i></i></div><span class="st"></span>`
+        : `${badgeSvg(u.type.symbol, u.side, 34, u.type.level ?? 1)}<div class="hp"><i></i></div><span class="st"></span>`;
       c.onclick = (e) => {
         if (c.dataset.long === '1') {
           c.dataset.long = '';
@@ -298,6 +365,7 @@ export class BattleScreen {
     this.updateSpeedBtns();
     this.say(null);
     this.toast('The battle begins!', 'info');
+    sound.horn();
     this.showTutorial();
   }
 
@@ -498,6 +566,7 @@ export class BattleScreen {
   }
 
   private down(e: PointerEvent): void {
+    sound.unlock();
     this.view.canvas.setPointerCapture?.(e.pointerId);
     const p: PointerInfo = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), button: e.button };
     this.pointers.set(e.pointerId, p);
@@ -954,7 +1023,11 @@ export class BattleScreen {
   private onEvents(events: RtEvent[]): void {
     for (const e of events) {
       switch (e.type) {
+        case 'meleeJoined':
+          sound.clash();
+          break;
         case 'routed':
+          sound.rout();
           this.toast(`${this.name(e.unitId)} routed!`, unitById(this.state, e.unitId)?.side === PLAYER ? 'bad' : 'good');
           this.selection = this.selection.filter((id) => id !== e.unitId);
           break;
@@ -993,6 +1066,7 @@ export class BattleScreen {
           this.toast(`${this.name(e.unitId)} stampede!`, 'info');
           break;
         case 'charge': {
+          sound.clash();
           const u = unitById(this.state, e.unitId);
           if (u?.side === PLAYER && (e.arc === 'flank' || e.arc === 'rear')) {
             this.toast(`${e.arc === 'flank' ? 'Flank' : 'Rear'} charge!`, 'good');
@@ -1001,6 +1075,9 @@ export class BattleScreen {
           break;
         }
         case 'shot':
+          if (e.kind === 'bullet') sound.gun();
+          else if (e.kind === 'ball') sound.cannon();
+          else sound.volley();
           if (unitById(this.state, e.unitId)?.side === PLAYER) {
             const u = unitById(this.state, e.unitId)!;
             if (u.order.kind === 'attack') this.tutorialEvent('shoot', []);
@@ -1008,11 +1085,8 @@ export class BattleScreen {
           break;
         case 'ended':
           this.phase = 'over';
-          this.endTimer = window.setTimeout(() => this.opts.onEnd(this.state), 1600);
-          {
-            const w = e.result.winner;
-            this.say(w === PLAYER ? 'Victory!' : w ? 'Defeat.' : 'The battle ends in a draw.');
-          }
+          this.endTimer = window.setTimeout(() => this.opts.onEnd(this.state), 3600);
+          this.ending(e.result.winner, e.result.reason);
           break;
       }
     }
@@ -1026,6 +1100,7 @@ export class BattleScreen {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     this.keyPan(dt);
+    if (this.phase === 'over') this.view.rotate(dt * 0.12);
     const s = this.state;
     const running = this.phase === 'battle' && !this.paused;
     if (running) {

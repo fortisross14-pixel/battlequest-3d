@@ -1,5 +1,6 @@
 import { nextBattle } from '../../meta/campaign';
 import { anyUpgradeAvailable } from '../../meta/profile';
+import { portraitSet } from '../art';
 import { el } from '../hud';
 import { button, coins, type AppApi } from './common';
 
@@ -14,7 +15,7 @@ export function menuScreen(app: AppApi): HTMLElement {
   const main = el(
     'div',
     { class: 'menu' },
-    el('h1', { class: 'logo' }, 'BattleQuest'),
+    el('h1', { class: 'logo' }, 'BattleQuest', el('span', { class: 'three-d' }, '3D')),
     el('p', { class: 'tagline' }, 'Through the Ages'),
     next
       ? button(
@@ -29,7 +30,8 @@ export function menuScreen(app: AppApi): HTMLElement {
       button('Campaign', () => app.campaign(), 'btn big'),
       army,
       button('Shop', () => app.shop(), 'btn big'),
-      button('Hot-seat battle', () => app.sandbox(), 'btn big'),
+      button('Quick battle', () => app.sandbox(), 'btn big'),
+      button('The story', () => app.story(), 'btn big'),
     ),
     el(
       'p',
@@ -45,5 +47,8 @@ export function menuScreen(app: AppApi): HTMLElement {
       'btn small',
     ),
   );
-  return el('div', { class: 'screen menu-screen' }, main);
+  const hero = el('div', { class: 'menu-hero', 'aria-hidden': 'true' });
+  for (const url of portraitSet(['ramessesII', 'leonidas', 'alexander', 'hannibal', 'caesar']))
+    hero.append(el('img', { src: url, alt: '' }));
+  return el('div', { class: 'screen menu-screen' }, hero, main);
 }

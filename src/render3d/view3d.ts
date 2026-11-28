@@ -287,8 +287,19 @@ export class View3D {
     this.cur = { x: this.target.x, z: this.target.z, dist: this.dist, yaw: this.yaw };
   }
 
+  private sweepUntil = 0;
+
+  /** Opening shot: the camera starts high and turned, and settles slowly on the field. */
+  sweep(): void {
+    this.cur.dist = Math.min(this.maxDist * 1.6, this.dist * 1.8);
+    this.cur.yaw = this.yaw - 0.7;
+    this.cur.z += 10;
+    this.sweepUntil = performance.now() + 3200;
+  }
+
   private stepCamera(dt: number): void {
-    const k = 1 - Math.exp(-dt * 10);
+    const slow = performance.now() < this.sweepUntil;
+    const k = 1 - Math.exp(-dt * (slow ? 1.4 : 10));
     this.cur.x += (this.target.x - this.cur.x) * k;
     this.cur.z += (this.target.z - this.cur.z) * k;
     this.cur.dist += (this.dist - this.cur.dist) * k;

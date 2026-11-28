@@ -1,0 +1,57 @@
+"""Cuts the owner's 6x6 art sheets (art-sheets/) into card images (src/assets/cards/).
+
+Usage: python3 scripts/art/slice-cards.py
+Cell order is the one in docs/art/unit-card-prompt.md: left to right, top to bottom.
+Re-run after replacing a sheet; a missing sheet is skipped.
+"""
+from pathlib import Path
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / 'src/assets/cards'
+SIZE = 256
+
+TROOPS = [
+    'bronzeAgeSpearmen', 'bronzeAgeArchers', 'bronzeAgeChariots', 'antiquitySpearmen', 'antiquityArchers',
+    'antiquitySkirmishers', 'antiquityLightCavalry', 'hoplitePhalanx', 'persianShieldArchers', 'spartanHoplites',
+    'macedonianPhalanx', 'companionCavalry', 'thebanSacredBand', 'indianElephants', 'scythedChariots',
+    'classicalSpearmen', 'classicalArchers', 'classicalSkirmishers', 'classicalLightCavalry', 'romanLegionaries',
+    'carthaginianCavalry', 'parthianHorseArchers', 'romanAuxiliaries', 'cataphracts', 'classicalElephants',
+    'hellenisticPhalanx', 'legioX',
+]
+GENERALS_1 = [
+    'bronzeAgeCaptain', 'thutmoseIII', 'kingOfKadesh', 'ramessesII', 'muwatalliII', 'antiquityCaptain',
+    'antiquityScout', 'shalmaneserIII', 'hadadezer', 'miltiades', 'datis', 'leonidas', 'xerxes', 'pausanias',
+    'mardonius', 'epaminondas', 'cleombrotus', 'philipII', 'alexander', 'dariusIII', 'porus', 'pagondas',
+    'agisII', 'cyrusYounger', 'agesilaus', 'ariobarzanes', 'sakaChiefs', 'classicalCaptain', 'classicalTribune',
+    'pyrrhus', 'hannibal', 'scipioAfricanus', 'flamininus', 'aemiliusPaullus', 'crassus', 'vercingetorix',
+]
+GENERALS_2 = ['caesar', 'arminius', 'fritigern', 'xanthippus', 'hasdrubalBarca', 'shapurI', 'julian']
+
+SHEETS = [
+    ('sheet-1-troops.webp', 'troops', TROOPS),
+    ('sheet-2-generals.webp', 'generals', GENERALS_1),
+    ('sheet-3-generals.webp', 'generals', GENERALS_2),
+]
+
+
+def main() -> None:
+    for name, folder, ids in SHEETS:
+        src = ROOT / 'art-sheets' / name
+        if not src.exists():
+            print('skip', name)
+            continue
+        im = Image.open(src).convert('RGB')
+        cell = im.width / 6
+        (OUT / folder).mkdir(parents=True, exist_ok=True)
+        for i, uid in enumerate(ids):
+            x, y = (i % 6) * cell, (i // 6) * cell
+            # A hair inside the cell so neighbours never bleed in.
+            box = (round(x + 2), round(y + 2), round(x + cell - 2), round(y + cell - 2))
+            tile = im.crop(box).resize((SIZE, SIZE), Image.LANCZOS)
+            tile.save(OUT / folder / f'{uid}.webp', 'WEBP', quality=84, method=6)
+        print(name, len(ids), 'cards')
+
+
+if __name__ == '__main__':
+    main()

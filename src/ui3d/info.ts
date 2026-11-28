@@ -7,6 +7,7 @@ import { fatigueTier } from '../rt/depth';
 import { baseSpeed } from '../rt/sim';
 import { terrainSpeed } from '../rt/terrain';
 import type { RtState, RtUnit } from '../rt/types';
+import { generalArt, troopArt } from '../ui/art';
 import { el } from '../ui/hud';
 
 /** Real-time wording of the unit specials (the turn-based text talks about squares and turns). */
@@ -85,6 +86,9 @@ export function infoCard(s: RtState, u: RtUnit, onClose: () => void): HTMLElemen
   const back = el('div', { class: 'b3-modal' });
   const card = el('div', { class: 'b3-dialog b3-unitcard' });
   const st = u.type.stats;
+  const g0 = s.sides[u.side].general;
+  const artUrl = troopArt(u.type.id) ?? (g0 && g0.unitId === u.id ? generalArt(g0.generalId) : undefined);
+  if (artUrl) card.append(el('div', { class: 'b3-banner' }, el('img', { src: artUrl, alt: '' })));
   const head = el('div', { class: 'b3-ph' });
   head.innerHTML = `${badgeSvg(u.type.symbol, u.side, 44, u.type.level ?? 1)}<div><b>${u.type.name}</b><span>${u.side === 'blue' ? 'Your troops' : 'Enemy'} · ${Math.round(u.strength)} men · ${COHESION[u.cohesion]} · ${fatigueTier(u.fatigue).name} · ${u.formation}</span></div>`;
   const grid = el('div', { class: 'b3-stats' });

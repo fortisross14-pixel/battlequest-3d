@@ -1,6 +1,7 @@
 import { eraUnitType } from '../../content/eraUnits';
 import { GENERAL_BY_ID } from '../../content/generals';
 import type { PackCard } from '../../meta/shop';
+import { generalArt, troopArt } from '../art';
 import { unitIcon } from '../icons';
 import { html, initials, RARITY_LABEL } from './common';
 
@@ -15,12 +16,16 @@ export function cardView(c: PackCard): HTMLElement {
         ? `Max level: +${c.coins} coins`
         : `+${c.spare} spare card${c.spare === 1 ? '' : 's'}`;
     return html(
-      `<div class="reveal ${c.rarity}">${unitIcon(t.symbol, 'blue', 56)}<b>${t.name}${copies}</b><small>${RARITY_LABEL[c.rarity]}</small><span>${note}</span></div>`,
+      `<div class="reveal ${c.rarity}">${art(troopArt(c.id), unitIcon(t.symbol, 'blue', 56))}<b>${t.name}${copies}</b><small>${RARITY_LABEL[c.rarity]}</small><span>${note}</span></div>`,
     );
   }
   const g = GENERAL_BY_ID[c.id]!;
   const note = c.isNew ? 'New general!' : `Duplicate: Medal +${c.medalXp} XP`;
   return html(
-    `<div class="reveal ${c.rarity}"><span class="medallion">${initials(g.name)}</span><b>${g.name}</b><small>${RARITY_LABEL[c.rarity]}</small><span>${note}</span></div>`,
+    `<div class="reveal ${c.rarity}">${art(generalArt(g.id), `<span class="medallion">${initials(g.name)}</span>`)}<b>${g.name}</b><small>${RARITY_LABEL[c.rarity]}</small><span>${note}</span></div>`,
   );
+}
+
+function art(url: string | undefined, fallback: string): string {
+  return url ? `<img class="reveal-art" src="${url}" alt="">` : fallback;
 }

@@ -23,6 +23,8 @@ export interface AppApi {
   shop(): void;
   roster(tab?: 'troops' | 'generals'): void;
   sandbox(): void;
+  /** The opening story (BattleQuest 3D). */
+  story(): void;
   reset(): void;
 }
 

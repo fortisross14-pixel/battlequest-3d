@@ -28,7 +28,7 @@ function start(): void {
     if (t) override.time = t as Conditions['time'];
     app.sandbox(scenario, seed !== null ? Number(seed) : undefined, override);
   } else {
-    app.menu();
+    app.start();
   }
   if (import.meta.env.DEV) (window as unknown as { __bq: unknown }).__bq = { app, view, battles: BATTLE_BY_ID };
 }

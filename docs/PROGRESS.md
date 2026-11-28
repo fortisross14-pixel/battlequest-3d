@@ -101,8 +101,10 @@ Milestone checklist. See section 12 of `GAME_DESIGN.md`.
 - [x] Reinforcements as battle data (`reinforcements`); Kadesh gets its Bronze Age spearmen from the south on turn 4 (1:30), per the history brief; their card counts down
 - [x] Smarter enemy: reacts only to what it sees and searches where it last saw you, keeps a reserve until the line struggles, pulls broken units back to the general to rally, rests tired units, swings cavalry round to the flank of engaged enemies, marches in column and forms squares against cavalry
 
-### Milestone 4: Art and animation
-- [ ] Opening narrative with transitions (fade in, out on close) and the battle intro
-- [ ] Unit card art (prompt: `docs/art/unit-card-prompt.md`) and general portraits
-- [ ] Victory and defeat moments, sound
-
+### Milestone 4: Art, look and sound ✔
+- [x] Card art: the owner's three 6×6 sheets (`art-sheets/`) cut into 27 troop and 43 general cards by `scripts/art/slice-cards.py` (`src/assets/cards/`); shown on army, roster, pack and reward cards, briefing slots, the shop offer, the battle unit cards and the info card banner (badge in the corner)
+- [x] Opening story: four pages over the art, lines fading in, tap to continue, Skip, fade out on close; on first launch and from "The story" on the menu
+- [x] Battle title card (name, year, age, conditions, problem) with a slow camera sweep in; Victory / Defeat / Draw with the reason and a slow orbit before the results
+- [x] Look: parchment-and-ink theme (`ui3d/theme3d.css`): ink header band with gold trim, rarity frames, raised buttons, menu hero of portraits, darker battle bar and card strip
+- [x] Sound (Web Audio, no files): horn, volleys, guns, cannon, clashes, routs, wind and rain, fanfare and lament; mute button in the battle bar
+- [x] BattleQuest 3D keeps its own save (`battlequest3d.profile.v1`), apart from BattleQuest's on the same site

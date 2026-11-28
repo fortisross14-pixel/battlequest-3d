@@ -14,6 +14,7 @@ import {
   type PackKind,
 } from '../../meta/shop';
 import { el } from '../hud';
+import { troopArt } from '../art';
 import { unitIcon } from '../icons';
 import { button, html, RARITY_LABEL, shell, type AppApi } from './common';
 import { cardView } from './troopCard';
@@ -105,7 +106,7 @@ export function shopScreen(
           { class: 'pack daily' },
           el('h3', {}, 'Daily offer'),
           html(
-            `<p class="offer">${unitIcon(ot.symbol, 'blue', 40)} <span><b>${offer.copies} × ${ot.name}</b><br><small>${RARITY_LABEL[offer.unit.rarity]} · no randomness</small></span></p>`,
+            `<p class="offer">${troopArt(offer.unit.id) ? `<img class="offer-art" src="${troopArt(offer.unit.id)}" alt="">` : unitIcon(ot.symbol, 'blue', 40)} <span><b>${offer.copies} × ${ot.name}</b><br><small>${RARITY_LABEL[offer.unit.rarity]} · no randomness</small></span></p>`,
           ),
           dailyBtn,
         );

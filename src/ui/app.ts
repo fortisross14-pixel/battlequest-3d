@@ -22,6 +22,10 @@ import { applyCommand, createRtBattle } from '../rt/sim';
 import { RT_TUTORIALS } from '../rt/tutorials';
 import type { RtState } from '../rt/types';
 import { BattleScreen, type BattleScreenOpts } from '../ui3d/battleScreen';
+import { showStory } from '../ui3d/story';
+import { AGE_BY_ID } from '../content/campaign/ages';
+
+const STORY_KEY = 'battlequest3d.storySeen';
 import { rtSummary } from '../ui3d/summary';
 import { el } from './hud';
 import {
@@ -178,6 +182,8 @@ export class App implements AppApi {
       ai: new RtAi('red', { posture: b.posture, attackTurn: b.attackTurn }),
       deployZone: skipDeploy ? undefined : deploymentSquares(b),
       tutorial: !this.profile.battles[b.id]?.wins ? RT_TUTORIALS[b.id] : undefined,
+      subtitle: `${b.year} · ${AGE_BY_ID[b.age]?.name ?? ''}`,
+      problem: b.problem,
       onEnd: (s) => finish(s),
       onExit: (s) => {
         // Retreating is a defeat, through the rules like any other command.
@@ -192,6 +198,32 @@ export class App implements AppApi {
     this.screenHost.replaceChildren();
     this.screenHost.classList.add('hidden');
     this.battle = new BattleScreen(this.view, opts);
+  }
+
+  /** The opening story; afterwards the menu. */
+  story(): void {
+    this.endBattleUi();
+    this.screenHost.classList.add('hidden');
+    showStory(() => {
+      try {
+        localStorage.setItem(STORY_KEY, '1');
+      } catch {
+        /* storage may be blocked */
+      }
+      this.menu();
+    });
+  }
+
+  /** First launch: the story before the menu. */
+  start(): void {
+    let seen: boolean;
+    try {
+      seen = localStorage.getItem(STORY_KEY) === '1';
+    } catch {
+      seen = true;
+    }
+    if (seen) this.menu();
+    else this.story();
   }
 
   /** A quick skirmish on a test map (no rewards): you are blue, the AI is red. */

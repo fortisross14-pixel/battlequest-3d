@@ -15,9 +15,11 @@ import {
 import { RARITY_RANK } from '../../meta/cards';
 import { rankForXp } from '../../meta/profile';
 import { el } from '../hud';
+import { troopArt } from '../art';
 import { unitIcon } from '../icons';
+import { artThumb } from './cards';
 import { generalDetails, generalHeader, troopDetails, troopHeader, withDetails } from './cards';
-import { button, html, levelBadge, shell, type AppApi } from './common';
+import { button, levelBadge, shell, type AppApi } from './common';
 
 function infoSection(b: CampaignBattle, enemyPower: number): HTMLElement {
   const enemyGen = b.enemyGeneral && GENERAL_BY_ID[b.enemyGeneral.id];
@@ -184,7 +186,7 @@ export function briefingScreen(app: AppApi, b: CampaignBattle): HTMLElement {
       );
       if (t) {
         tile.append(
-          html(unitIcon(t.symbol, 'blue', 40, u!.level ?? 1)),
+          artThumb(troopArt(u!.type), unitIcon(t.symbol, 'blue', 24, u!.level ?? 1), unitIcon(t.symbol, 'blue', 40, u!.level ?? 1)),
           el('span', { class: 'slot-name' }, t.name),
           levelBadge(u!.level ?? 1),
         );
