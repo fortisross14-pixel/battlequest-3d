@@ -33,6 +33,9 @@ export const TERRAIN_TEXT: Record<TerrainType, [string, string]> = {
     'Costs 2× MP; blocks sight; cover halves missile hits; cavalry fights at half.',
   ],
   river: ['River', 'Impassable. Cross at fords and bridges.'],
+  marsh: ['Marsh', 'Very slow; troops in it fight as Disrupted; charges into or out of it bog down.'],
+  village: ['Village', 'Slow; blocks sight; cover from missiles; defenders’ armor counts 1.2×.'],
+  fieldworks: ['Stakes and ditches', 'Slow; cover from missiles; charges into it hit at half; defenders’ armor counts 1.3×.'],
   ford: ['Ford', 'Costs 3× MP; troops in it fight as Disrupted and their armor counts 0.7×.'],
   bridge: ['Bridge', 'One square wide: enter, leave and fight only along the bridge.'],
 };

@@ -1,6 +1,9 @@
 import type { UnitStats, UnitTag, UnitType } from '../core/types';
 import type { Rarity } from '../core/generals';
 import { ARCHETYPES, type ArchetypeId } from './units';
+import { AGE3 } from './campaign/age3';
+import { AGE4 } from './campaign/age4';
+import { AGE5 } from './campaign/age5';
 
 /** Troop rarities: generals also have Uncommon (GAME_DESIGN 5.1), troops never do. */
 export type TroopRarity = Exclude<Rarity, 'uncommon'>;
@@ -344,6 +347,10 @@ export const ERA_UNITS: EraUnitDef[] = [
     mods: { melee: 1, morale: 1 },
     extraTag: 'AntiCavalry',
   },
+  // ---------- Ages 3–5 (their own modules) ----------
+  ...AGE3.units,
+  ...AGE4.units,
+  ...AGE5.units,
 ];
 
 export const ERA_UNIT_BY_ID: Record<string, EraUnitDef> = Object.fromEntries(

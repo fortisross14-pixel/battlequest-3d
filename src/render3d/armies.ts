@@ -193,15 +193,20 @@ export class Armies {
         face = a + [0, Math.PI / 2, Math.PI, -Math.PI / 2][side % 4]!;
       } else {
         let files = p.files;
+        let spacing = p.spacing;
         if (u.formation === 'column') files = Math.max(2, Math.round(p.files / 3));
+        else if (u.formation === 'shieldwall') {
+          files = Math.round(p.files * 1.25);
+          spacing *= 0.82;
+        }
         else if (u.frontage === 'wide') files = Math.round(p.files * 1.4);
         else if (u.frontage === 'deep') files = Math.max(2, Math.round(p.files * 0.65));
         const ranks = Math.max(1, Math.ceil(alive / files));
         const r = Math.floor(f.slot / files);
         const inRank = r === ranks - 1 ? alive - r * files : files;
         const file = f.slot % files;
-        lat = (file - (inRank - 1) / 2) * p.spacing;
-        fwd = ((ranks - 1) / 2 - r) * p.rankSpacing * (u.formation === 'column' ? 0.85 : 1);
+        lat = (file - (inRank - 1) / 2) * spacing;
+        fwd = ((ranks - 1) / 2 - r) * p.rankSpacing * (u.formation === 'column' ? 0.85 : u.formation === 'shieldwall' ? 0.8 : 1);
       }
     }
     let loose = p.loose;

@@ -11,7 +11,19 @@ export type Dir = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type MapEdge = 'north' | 'south' | 'east' | 'west';
 
-export type TerrainType = 'open' | 'rough' | 'forest' | 'river' | 'ford' | 'bridge';
+export type TerrainType =
+  | 'open'
+  | 'rough'
+  | 'forest'
+  | 'river'
+  | 'ford'
+  | 'bridge'
+  /** BattleQuest 3D (Age 3 on): slow, wet ground; charges bog down. */
+  | 'marsh'
+  /** Houses and walls: cover, sight blocked, defenders stronger. */
+  | 'village'
+  /** Stakes, ditches, palisades: cover and a barrier to charges. */
+  | 'fieldworks';
 
 export interface Cell {
   terrain: TerrainType;

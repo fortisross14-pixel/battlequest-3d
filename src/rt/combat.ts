@@ -183,6 +183,13 @@ export function damageCalc(
     if (hasTag(att, 'ScaresHorses') && isCav(def.type))
       mods.push({ label: 'Elephants vs horses', value: C.scaresHorses.elephantVsHorse });
   }
+  // Stakes and ditches stop a charge; marsh bogs it down (BattleQuest 3D terrain).
+  if (role === 'charge' && terrainAt(state.map, def) === 'fieldworks')
+    mods.push({ label: 'Stakes and ditch', value: isCav(att.type) ? 0.4 : 0.6 });
+  if (role === 'charge' && (terrainAt(state.map, def) === 'marsh' || terrainAt(state.map, att) === 'marsh'))
+    mods.push({ label: 'Marsh', value: 0.6 });
+  if ((role === 'melee' || role === 'counter') && hasTag(att, 'HelplessInMelee'))
+    mods.push({ label: 'Guns in melee', value: 0.3 });
   if (role === 'charge' && hasTag(att, 'Scythed') && def.type.category === 'infantry')
     mods.push({ label: 'Scythed wheels', value: C.scythed });
   if (elevationAt(state.map, att) > elevationAt(state.map, def)) mods.push({ label: 'Uphill', value: C.uphill });
@@ -208,6 +215,8 @@ export function damageCalc(
     const taken = df.flankTaken * frontageRules(def).flankTaken;
     if (taken !== 1) mods.push({ label: def.formation === 'column' ? 'Column caught' : 'Thin line', value: taken });
   }
+  if (role === 'charge' && def.formation === 'shieldwall' && arc === 'front')
+    mods.push({ label: 'Shield wall', value: DEPTH.formation.shieldwallVsCharge });
   if (role !== 'ranged' && def.formation === 'square' && isCav(att.type))
     mods.push({ label: 'Cavalry vs square', value: DEPTH.formation.squareVsCavalry });
   const coh = effCohesion(state, att);

@@ -44,7 +44,7 @@ function scatter(seed: number) {
   };
 }
 
-const BED: Partial<Record<TerrainType, number>> = { river: -1.35, ford: -0.36, bridge: -1.35 };
+const BED: Partial<Record<TerrainType, number>> = { river: -1.35, ford: -0.36, bridge: -1.35, marsh: -0.5 };
 
 /** The ground's shape: heights in world units at any point in cell coordinates. */
 export class Ground {
@@ -230,6 +230,9 @@ function groundMesh(g: Ground, biome: Biome): THREE.Mesh {
     if (g.inside(mx, my) || g.outside(mx, my) < 1.2) {
       if (t === 'rough') c = mix(c, rough, 0.75);
       if (t === 'ford') c = mix(c, bank, 0.85);
+      if (t === 'marsh') c = mix(c, [0.36, 0.4, 0.26], 0.75);
+      if (t === 'village') c = mix(c, road, 0.55);
+      if (t === 'fieldworks') c = mix(c, [0.42, 0.33, 0.22], 0.6);
       if (t === 'forest') c = mix(c, floor, 0.85);
     }
     const rd = g.roadDist(mx, my);
@@ -419,6 +422,10 @@ function scenery(g: Ground, biome: Biome, seed: number): THREE.Group {
     );
   };
   const tuftMats: THREE.Matrix4[] = [];
+  const reedMats: THREE.Matrix4[] = [];
+  const houseMatsA: THREE.Matrix4[] = [];
+  const houseMatsB: THREE.Matrix4[] = [];
+  const stakeMats: THREE.Matrix4[] = [];
   const bushMats: THREE.Matrix4[] = [];
   for (let y = 0; y < g.h; y++)
     for (let x = 0; x < g.w; x++) {
@@ -441,6 +448,49 @@ function scenery(g: Ground, biome: Biome, seed: number): THREE.Group {
             ),
           );
         }
+      } else if (t === 'marsh') {
+        for (let i = 0; i < 14; i++) {
+          const cx = x + rnd();
+          const cy = y + rnd();
+          if (g.height(cx, cy) < WATER_Y - 0.05) continue;
+          reedMats.push(
+            new THREE.Matrix4().compose(
+              new THREE.Vector3(cx * CELL, g.height(cx, cy), cy * CELL),
+              new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.3, rnd() * 6, (rnd() - 0.5) * 0.3)),
+              new THREE.Vector3(1, 0.7 + rnd() * 0.7, 1),
+            ),
+          );
+        }
+      } else if (t === 'village') {
+        // Two or three houses on the square, square to the map.
+        const n = 2 + Math.floor(rnd() * 2);
+        for (let i = 0; i < n; i++) {
+          const cx = x + 0.2 + rnd() * 0.6;
+          const cy = y + 0.2 + rnd() * 0.6;
+          const turn = Math.floor(rnd() * 2) * (Math.PI / 2);
+          const s = 0.8 + rnd() * 0.4;
+          const m = new THREE.Matrix4().compose(
+            new THREE.Vector3(cx * CELL, g.height(cx, cy) - 0.05, cy * CELL),
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0)),
+            new THREE.Vector3(s, s, s),
+          );
+          (rnd() < 0.5 ? houseMatsA : houseMatsB).push(m);
+        }
+      } else if (t === 'fieldworks') {
+        // Two staggered rows of sharpened stakes, leaning towards the nearer enemy edge.
+        const lean = x < g.w / 2 ? -0.7 : 0.7;
+        for (let r = 0; r < 2; r++)
+          for (let i = 0; i < 6; i++) {
+            const cx = x + 0.35 + r * 0.28 + (rnd() - 0.5) * 0.05;
+            const cy = y + (i + 0.5 + r * 0.5) / 6.5;
+            stakeMats.push(
+              new THREE.Matrix4().compose(
+                new THREE.Vector3(cx * CELL, g.height(cx, cy), cy * CELL),
+                new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, lean + (rnd() - 0.5) * 0.2)),
+                new THREE.Vector3(1, 0.85 + rnd() * 0.3, 1),
+              ),
+            );
+          }
       } else if (t === 'ford') {
         for (let i = 0; i < 6; i++) addRock(x + 0.15 + rnd() * 0.7, y + 0.15 + rnd() * 0.7, 0.22 + rnd() * 0.15, 0.1);
       } else if (t === 'open') {
@@ -474,6 +524,18 @@ function scenery(g: Ground, biome: Biome, seed: number): THREE.Group {
   if (rockMats.length) group.add(instanced(part(new THREE.DodecahedronGeometry(1, 0), biome.rock), rockMats));
   if (bushMats.length)
     group.add(instanced(part(new THREE.IcosahedronGeometry(0.6, 0), biome.leaf[0]!, [0, 0.2, 0]), bushMats, false));
+  if (reedMats.length)
+    group.add(instanced(part(new THREE.ConeGeometry(0.05, 0.9, 3), 0x9b9a52, [0, 0.42, 0]), reedMats, false));
+  const house = (wall: number, roof: number) =>
+    merge([
+      part(new THREE.BoxGeometry(1.5, 0.9, 1.1), wall, [0, 0.45, 0]),
+      part(new THREE.ConeGeometry(1.05, 0.7, 4), roof, [0, 1.25, 0], [0, Math.PI / 4, 0], [1.05, 1, 0.78]),
+      part(new THREE.BoxGeometry(0.28, 0.5, 0.05), 0x4a3524, [0.3, 0.25, 0.56]),
+    ]);
+  if (houseMatsA.length) group.add(instanced(house(0xe9dfc8, 0xa0523a), houseMatsA));
+  if (houseMatsB.length) group.add(instanced(house(0xd8cbb0, 0x6e5a44), houseMatsB));
+  if (stakeMats.length)
+    group.add(instanced(part(new THREE.CylinderGeometry(0.02, 0.07, 1.1, 4), 0x7a5a3a, [0, 0.45, 0]), stakeMats));
   if (tuftMats.length)
     group.add(instanced(part(new THREE.ConeGeometry(0.06, 0.2, 3), biome.tuft, [0, 0.08, 0]), tuftMats, false));
   return group;

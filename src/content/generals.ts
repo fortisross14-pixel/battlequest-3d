@@ -1,4 +1,7 @@
 import type { GeneralDef } from '../core/generals';
+import { AGE3 } from './campaign/age3';
+import { AGE4 } from './campaign/age4';
+import { AGE5 } from './campaign/age5';
 
 /**
  * Generals (GAME_DESIGN 6), one ladder per age from the history briefs (docs/history/):
@@ -1005,6 +1008,10 @@ export const GENERALS: GeneralEntry[] = [
       },
     ],
   },
+  // ---------- Ages 3–5 (their own modules) ----------
+  ...AGE3.generals,
+  ...AGE4.generals,
+  ...AGE5.generals,
 ];
 
 export const GENERAL_BY_ID: Record<string, GeneralEntry> = Object.fromEntries(

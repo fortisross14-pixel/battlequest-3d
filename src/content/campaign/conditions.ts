@@ -1,4 +1,7 @@
 import type { Conditions } from '../../rt/conditions';
+import { AGE3 } from './age3';
+import { AGE4 } from './age4';
+import { AGE5 } from './age5';
 
 /**
  * Time of day and weather per battle (BattleQuest 3D). Weather from the history briefs
@@ -72,4 +75,9 @@ export const BATTLE_CONDITIONS: Record<string, Conditions> = {
   argentoratum: { time: 'afternoon', weather: 'clear', windDir: E, wind: 0.3 },
   // A hot August afternoon; the Romans fought thirsty after a long march.
   adrianople: { time: 'afternoon', weather: 'clear', windDir: W, wind: 0.5 },
+
+  // ---------- Ages 3–5 (their own modules) ----------
+  ...AGE3.conditions,
+  ...AGE4.conditions,
+  ...AGE5.conditions,
 };

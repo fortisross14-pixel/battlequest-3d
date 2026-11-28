@@ -9,6 +9,9 @@ export const TERRAIN_CHARS: Record<string, TerrainType> = {
   '~': 'river',
   '=': 'ford',
   B: 'bridge',
+  M: 'marsh',
+  V: 'village',
+  W: 'fieldworks',
 };
 
 /**

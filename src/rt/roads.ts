@@ -8,7 +8,17 @@ import type { P2 } from './types';
  * Deterministic, from the map alone, so battle data needs no road layer.
  */
 
-const COST: Record<TerrainType, number> = { open: 1, rough: 2.5, forest: 4, ford: 1, bridge: 1, river: Infinity };
+const COST: Record<TerrainType, number> = {
+  open: 1,
+  rough: 2.5,
+  forest: 4,
+  ford: 1,
+  bridge: 1,
+  river: Infinity,
+  marsh: 5,
+  village: 1,
+  fieldworks: 6,
+};
 
 const STEPS: [number, number, Dir][] = [
   [0, -1, 0],

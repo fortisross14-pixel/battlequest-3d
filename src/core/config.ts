@@ -176,6 +176,33 @@ export const RULES = {
       narrow: true,
       roughness: 0,
     },
+    marsh: {
+      moveCost: 2.5,
+      blocksLos: false,
+      cover: false,
+      countsAsDisrupted: true,
+      defenderArmor: 1,
+      narrow: false,
+      roughness: 1,
+    },
+    village: {
+      moveCost: 1.5,
+      blocksLos: true,
+      cover: true,
+      countsAsDisrupted: false,
+      defenderArmor: 1.2,
+      narrow: false,
+      roughness: 2,
+    },
+    fieldworks: {
+      moveCost: 2,
+      blocksLos: false,
+      cover: true,
+      countsAsDisrupted: false,
+      defenderArmor: 1.3,
+      narrow: false,
+      roughness: 1,
+    },
   } satisfies Record<TerrainType, TerrainRules>,
 } as const;
 

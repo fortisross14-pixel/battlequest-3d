@@ -44,7 +44,12 @@ export interface BattleScreenOpts {
 }
 
 const WEATHER_ICON: Record<Weather, string> = { clear: '☀', overcast: '☁', rain: '☔', fog: '≋' };
-const FORMATION_LABEL: Record<Formation, string> = { line: '▭ Line', column: '▯ Column', square: '◻ Square' };
+const FORMATION_LABEL: Record<Formation, string> = {
+  line: '▭ Line',
+  column: '▯ Column',
+  square: '◻ Square',
+  shieldwall: '▬ Shield wall',
+};
 const COHESION_TEXT = ['Steady', 'Disrupted', 'Fragmented', 'Routed'];
 const PLAYER: Side = 'blue';
 const LONG_PRESS = 380;
@@ -837,7 +842,7 @@ export class BattleScreen {
       }
       if (row.children.length) this.panel.append(row);
       // Formation and frontage (all selected units that can take it).
-      const forms = (['line', 'column', 'square'] as Formation[]).filter((f) => sel.some((x) => formationsOf(x.type).includes(f)));
+      const forms = (['line', 'column', 'square', 'shieldwall'] as Formation[]).filter((f) => sel.some((x) => formationsOf(x.type).includes(f)));
       if (forms.length > 1) {
         const fr = el('div', { class: 'b3-actions shape' });
         const shape = (label: string, f: Formation | undefined, w: Frontage | undefined, on: boolean) => {

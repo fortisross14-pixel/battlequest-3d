@@ -1,3 +1,6 @@
+import { AGE3 } from './age3';
+import { AGE4 } from './age4';
+import { AGE5 } from './age5';
 import type { Age } from './types';
 
 /**
@@ -112,7 +115,8 @@ export const AGES: Age[] = [
     to: 1176,
     region: { west: -8, east: 46, south: 30, north: 58 },
     emblem: 'crown',
-    battles: [],
+    battles: AGE3.main,
+    optional: AGE3.optional,
     planned: [
       { name: 'Catalaunian Plains', year: '451', lat: 48.9, lon: 4.4 },
       { name: 'Taginae', year: '552', lat: 43.37, lon: 12.55 },
@@ -126,8 +130,10 @@ export const AGES: Age[] = [
       { name: 'Legnano', year: '1176', lat: 45.6, lon: 8.9 },
     ],
     starThresholds: DEFAULT_STAR_THRESHOLDS,
-    starterUnits: [],
-    status: 'inPreparation',
+    starterUnits: AGE3.starterUnits,
+    starterGenerals: AGE3.starterGenerals,
+    ...(AGE3.legendary ? { legendary: AGE3.legendary } : {}),
+    status: AGE3.main.length ? 'playable' : 'inPreparation',
   },
   {
     id: 4,
@@ -137,7 +143,8 @@ export const AGES: Age[] = [
     to: 1410,
     region: { west: -8, east: 38, south: 30, north: 58 },
     emblem: 'castle',
-    battles: [],
+    battles: AGE4.main,
+    optional: AGE4.optional,
     planned: [
       { name: 'Hattin', year: '1187', lat: 32.8, lon: 35.45 },
       { name: 'Arsuf', year: '1191', lat: 32.2, lon: 34.82 },
@@ -152,8 +159,10 @@ export const AGES: Age[] = [
       { name: 'Grunwald', year: '1410', lat: 53.48, lon: 20.1 },
     ],
     starThresholds: DEFAULT_STAR_THRESHOLDS,
-    starterUnits: [],
-    status: 'inPreparation',
+    starterUnits: AGE4.starterUnits,
+    starterGenerals: AGE4.starterGenerals,
+    ...(AGE4.legendary ? { legendary: AGE4.legendary } : {}),
+    status: AGE4.main.length ? 'playable' : 'inPreparation',
   },
   {
     id: 5,
@@ -163,7 +172,8 @@ export const AGES: Age[] = [
     to: 1600,
     region: { west: -105, east: 145, south: 10, north: 55 },
     emblem: 'ship',
-    battles: [],
+    battles: AGE5.main,
+    optional: AGE5.optional,
     planned: [
       { name: 'Morat', year: '1476', lat: 46.93, lon: 7.12 },
       { name: 'Fornovo', year: '1495', lat: 44.69, lon: 10.1 },
@@ -178,8 +188,10 @@ export const AGES: Age[] = [
       { name: 'Sekigahara', year: '1600', lat: 35.37, lon: 136.46 },
     ],
     starThresholds: DEFAULT_STAR_THRESHOLDS,
-    starterUnits: [],
-    status: 'inPreparation',
+    starterUnits: AGE5.starterUnits,
+    starterGenerals: AGE5.starterGenerals,
+    ...(AGE5.legendary ? { legendary: AGE5.legendary } : {}),
+    status: AGE5.main.length ? 'playable' : 'inPreparation',
   },
   {
     id: 6,

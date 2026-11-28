@@ -450,7 +450,7 @@ function cohesionTest(s: RtState, u: RtUnit, damage: number, arc: Arc, adjacentR
   if (adjacentRout) p += R.adjacentRout;
   if (u.strength < R.lowStrengthThreshold) p += R.lowStrength;
   p -= R.perMorale * u.type.stats.morale;
-  p += fatigueTier(u.fatigue).morale + frontageRules(u).morale + surprise;
+  p += fatigueTier(u.fatigue).morale + frontageRules(u).morale + formationRules(u).morale + surprise;
   if (inCommandRadius(s, u)) p -= R.commandRadius;
   p = Math.min(R.maxChance, Math.max(0, p));
   if (nextRandom(s) >= p) return;
@@ -1120,6 +1120,19 @@ function landHits(s: RtState): void {
     const t = unitById(s, h.targetId);
     if (!t || !isOnMap(t)) continue;
     afterDamage(s, t, takeDamage(t, h.damage, s), h.arc);
+    // Bounce: round shot ploughs on into the unit behind the target.
+    const a = unitById(s, h.attackerId);
+    if (!a || !hasTag(a, 'Bounce')) continue;
+    const dir = angleTo(a, t);
+    const behind = s.units.find((o) => {
+      if (o === t || o.side !== t.side || !isOnMap(o)) return false;
+      const dx = o.x - t.x;
+      const dy = o.y - t.y;
+      const along = dx * Math.cos(dir) + dy * Math.sin(dir);
+      const across = Math.abs(-dx * Math.sin(dir) + dy * Math.cos(dir));
+      return along > 0.3 && along < RT.combat.bounceCells && across < 0.6;
+    });
+    if (behind) afterDamage(s, behind, takeDamage(behind, h.damage * RT.combat.bounceDamage, s), 'front');
   }
 }
 

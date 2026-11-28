@@ -7,7 +7,7 @@ import type { RtUnit } from './types';
  * the combat functions, the AI and the UI all read them from here.
  */
 
-export type Formation = 'line' | 'column' | 'square';
+export type Formation = 'line' | 'column' | 'square' | 'shieldwall';
 export type Frontage = 'wide' | 'normal' | 'deep';
 
 export const DEPTH = {
@@ -33,9 +33,13 @@ export const DEPTH = {
     /** Seconds to change formation (Formations-tag troops are drilled: faster). */
     reform: 4,
     reformDrilled: 1.5,
-    line: { speed: 1, melee: 1, ranged: 1, flankTaken: 1, rangedTaken: 1 },
-    column: { speed: 1.2, melee: 0.75, ranged: 0.4, flankTaken: 1.25, rangedTaken: 1 },
-    square: { speed: 0.35, melee: 0.9, ranged: 0.6, flankTaken: 1, rangedTaken: 1.3 },
+    line: { speed: 1, melee: 1, ranged: 1, flankTaken: 1, rangedTaken: 1, morale: 0 },
+    column: { speed: 1.2, melee: 0.75, ranged: 0.4, flankTaken: 1.25, rangedTaken: 1, morale: 0 },
+    square: { speed: 0.35, melee: 0.9, ranged: 0.6, flankTaken: 1, rangedTaken: 1.3, morale: 0 },
+    /** Locked shields (Age 3 on): slow, steady, hard to shoot or charge from the front. */
+    shieldwall: { speed: 0.5, melee: 0.95, ranged: 0.6, flankTaken: 1.2, rangedTaken: 0.6, morale: -0.08 },
+    /** A charge into the front of a shield wall. */
+    shieldwallVsCharge: 0.75,
     /** Cavalry charging or fighting a square. */
     squareVsCavalry: 0.5,
   },
@@ -73,6 +77,9 @@ export function fatigueTier(f: number): { name: string; mult: number; morale: nu
 
 /** Formations a unit type can take. */
 export function formationsOf(t: UnitType): Formation[] {
+  // Shield walls: heavy foot that fights hand to hand (not missile troops or guns).
+  if (t.category === 'infantry' && !t.light && t.stats.melee >= t.stats.ranged)
+    return ['line', 'column', 'square', 'shieldwall'];
   if (t.category === 'infantry' && !t.light) return ['line', 'column', 'square'];
   if (t.category === 'infantry' || t.category === 'cavalry') return ['line', 'column'];
   return ['line'];

@@ -31,11 +31,11 @@ export const RT = {
     arriveCells: 0.12,
     /** Speed on each terrain by body type (1 = open ground; 0 = cannot enter). Rivers: never. */
     terrainSpeed: {
-      infantry: { open: 1, rough: 0.7, forest: 0.55, ford: 0.45, bridge: 0.9, river: 0 },
-      cavalry: { open: 1, rough: 0.6, forest: 0.35, ford: 0.5, bridge: 0.8, river: 0 },
-      chariot: { open: 1, rough: 0.45, forest: 0.3, ford: 0.35, bridge: 0.8, river: 0 },
-      elephant: { open: 1, rough: 0.75, forest: 0.5, ford: 0.55, bridge: 0.7, river: 0 },
-      artillery: { open: 1, rough: 0.5, forest: 0.25, ford: 0.3, bridge: 0.8, river: 0 },
+      infantry: { open: 1, rough: 0.7, forest: 0.55, ford: 0.45, bridge: 0.9, river: 0, marsh: 0.45, village: 0.75, fieldworks: 0.6 },
+      cavalry: { open: 1, rough: 0.6, forest: 0.35, ford: 0.5, bridge: 0.8, river: 0, marsh: 0.3, village: 0.55, fieldworks: 0.35 },
+      chariot: { open: 1, rough: 0.45, forest: 0.3, ford: 0.35, bridge: 0.8, river: 0, marsh: 0.2, village: 0.4, fieldworks: 0.25 },
+      elephant: { open: 1, rough: 0.75, forest: 0.5, ford: 0.55, bridge: 0.7, river: 0, marsh: 0.35, village: 0.5, fieldworks: 0.4 },
+      artillery: { open: 1, rough: 0.5, forest: 0.25, ford: 0.3, bridge: 0.8, river: 0, marsh: 0.2, village: 0.6, fieldworks: 0.4 },
     },
     /** On a road (outside fords and bridges), whatever the ground beside it. */
     roadSpeed: { infantry: 1.15, cavalry: 1.25, chariot: 1.5, elephant: 1.1, artillery: 1.4 },
@@ -86,6 +86,9 @@ export const RT = {
     /** Bonus multiplier on damage to routed units in contact. */
     vsRouted: 1.6,
     projectileSpeed: { arrow: 9, javelin: 7, bullet: 30, ball: 14 },
+    /** Bounce (round shot): reaches a unit this far behind the target, for this share. */
+    bounceCells: 1.8,
+    bounceDamage: 0.4,
   },
   morale: {
     /** Seconds of melee between cohesion tests (one per turn-based melee phase). */

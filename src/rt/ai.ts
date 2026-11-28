@@ -138,6 +138,9 @@ export class RtAi {
     if (can.includes('square') && cav.length && !foot.length && !hasTag(u, 'AntiCavalry') && !hasTag(u, 'AntiCavalryStrong'))
       want = 'square';
     else if (can.includes('column') && far && u.order.kind !== 'hold') want = 'column';
+    // Holding troops lock shields against infantry coming at them.
+    else if (can.includes('shieldwall') && u.order.kind !== 'attack' && foes.some((f) => !isCav(f.type) && dist(f, u) < 4.5))
+      want = 'shieldwall';
     if (want === u.formation) return false;
     applyCommand(s, { type: 'shape', unitIds: [u.id], formation: want });
     return want === 'square';

@@ -58,6 +58,8 @@ export interface CampaignBattle {
   enemyBreakpoint?: number;
   /** The same for the player's army (tutorial and small battles can be more forgiving). */
   playerBreakpoint?: number;
+  /** BattleQuest 3D: the battlefield's look (default: from the latitude). */
+  biome?: BiomeName;
   /** Unit slots: the army must fill exactly this many (GAME_DESIGN 5). */
   maxUnits: number;
   /**
@@ -101,6 +103,28 @@ export interface Reinforcement {
   turn: number;
   edge: 'north' | 'south' | 'east' | 'west';
   units: { type: string; level?: number }[];
+}
+
+/** The look of a battlefield in BattleQuest 3D (render3d/biome.ts). */
+export type BiomeName = 'green' | 'mediterranean' | 'arid' | 'desert' | 'forest';
+
+/**
+ * One age's content in its own module (BattleQuest 3D, Ages 3 on): its card ladder,
+ * generals, battles and their conditions. ERA_UNITS, GENERALS, CAMPAIGN, AGES and
+ * BATTLE_CONDITIONS pick these up.
+ */
+export interface AgeContent {
+  units: import('../eraUnits').EraUnitDef[];
+  generals: import('../generals').GeneralEntry[];
+  battles: CampaignBattle[];
+  conditions: Record<string, import('../../rt/conditions').Conditions>;
+  /** Main battle ids in historical order, then the optional ones. */
+  main: string[];
+  optional: string[];
+  /** Commons granted when the age opens, its generic generals, and its Legendary troop. */
+  starterUnits: string[];
+  starterGenerals: string[];
+  legendary?: string;
 }
 
 export interface ArmyChoice {

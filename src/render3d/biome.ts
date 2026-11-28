@@ -173,8 +173,9 @@ const BY_BATTLE: Record<string, BiomeId> = {
   adrianople: 'green',
 };
 
-export function biomeFor(b: Pick<CampaignBattle, 'id' | 'lat' | 'lon'> | null): Biome {
+export function biomeFor(b: Pick<CampaignBattle, 'id' | 'lat' | 'lon' | 'biome'> | null): Biome {
   if (!b) return BIOMES.green;
+  if (b.biome) return BIOMES[b.biome];
   const id = BY_BATTLE[b.id];
   if (id) return BIOMES[id];
   const { lat, lon } = b;
