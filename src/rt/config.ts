@@ -8,12 +8,14 @@ export const RT = {
   /** Seconds of real-time fighting worth one turn of the turn-based rules. */
   turnSeconds: 12,
   /** Seconds of clock per turn of a battle's turn limit (and for "win by turn N"). */
-  clockTurnSeconds: 18,
+  clockTurnSeconds: 30,
+  /** Seconds per turn of a general skill's cooldown or duration. */
+  skillTurnSeconds: 20,
   movement: {
     /** Movement points per cell (orthogonal cost in the turn-based rules). */
     mpPerCell: 2,
     /** Real-time units move this much faster than one turn's worth of MP per turnSeconds. */
-    speedScale: 1.5,
+    speedScale: 1.0,
     runMultiplier: 1.55,
     /** Backwards steps keep the facing and go at this fraction of the walk. */
     backwardsMultiplier: 0.5,
@@ -48,10 +50,12 @@ export const RT = {
   },
   combat: {
     /** Melee damage per second = expected damage per melee phase × this (two phases a turn). */
-    meleePerSecond: 2 / 12,
+    meleePerSecond: 1 / 34,
+    /** Charge impacts deal this share of a turn-based impact (the melee that follows does the rest). */
+    impactScale: 0.4,
     /** Seconds between volleys (a turn-based shot is two volleys). */
-    volleySeconds: 6,
-    volleyDamage: 0.5,
+    volleySeconds: 7,
+    volleyDamage: 0.14,
     /** A NoMoveAndShoot unit must stand still this long before it can shoot. */
     settleSeconds: 1.2,
     /** Degrees either side of the facing a shooter can hit. */
@@ -69,8 +73,8 @@ export const RT = {
   },
   morale: {
     /** Seconds of melee between cohesion tests (one per turn-based melee phase). */
-    testSeconds: 6,
-    rallySeconds: 12,
+    testSeconds: 14,
+    rallySeconds: 15,
     /** No enemy closer than this (cells) for a rally. */
     rallyClearCells: 2,
     /** Friends within this distance test when a unit routs. */
@@ -82,7 +86,7 @@ export const RT = {
     thinkSeconds: 1,
   },
   /** Seconds a holdFast skill lasts. */
-  holdFastSeconds: 12,
+  holdFastSeconds: 20,
   chargeAgainSpeed: 1.4,
 } as const;
 

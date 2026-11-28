@@ -73,6 +73,6 @@ Milestone checklist. See section 12 of `GAME_DESIGN.md`.
 - [x] Deployment phase, results through the existing rewards screen, real-time tutorials for Megiddo and Kadesh
 
 ### Known issues
-- Fights resolve fast (a charge into a flank often decides a melee in ~10 s; whole battles last 30–60 s of game time). The real-time rates in `src/rt/config.ts` were not tuned: prototype phase.
+- Pacing slowed for 3–5 minute battles (AI vs AI: 2–3 minutes). Win rates and difficulty per battle are not measured yet: that is the balance phase.
 - The turn-based Pixi battle code (`src/render`, `src/ui/controller.ts`, `src/ui/hud.ts`, `src/ai`) is no longer used in play but is kept, with its tests, for its data and helpers.
 - "Hot-seat battle" on the menu now opens a quick battle against the AI on the river sandbox map.

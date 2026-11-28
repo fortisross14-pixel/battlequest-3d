@@ -106,7 +106,7 @@ export function createRtBattle(sc: Scenario, opts: { timeLimit?: number } = {}):
             id: k.id,
             name: k.name,
             effect: k.effect,
-            cooldown: k.cooldown * RT.turnSeconds,
+            cooldown: k.cooldown * RT.skillTurnSeconds,
             readyAt: 0,
           })),
         }
@@ -359,17 +359,17 @@ function useSkill(s: RtState, side: Side, skillId: string, targetId?: string): C
         if (isFighting(u) && u.cohesion > Cohesion.Steady) setCohesion(s, u, (u.cohesion - 1) as Cohesion);
       break;
     case 'holdTheLine':
-      s.sides[side].effects.push({ kind: 'holdTheLine', until: s.time + e.turns * RT.turnSeconds });
+      s.sides[side].effects.push({ kind: 'holdTheLine', until: s.time + e.turns * RT.skillTurnSeconds });
       break;
     case 'flankBoost':
-      s.sides[side].effects.push({ kind: 'flankBoost', mult: e.mult, until: s.time + e.turns * RT.turnSeconds });
+      s.sides[side].effects.push({ kind: 'flankBoost', mult: e.mult, until: s.time + e.turns * RT.skillTurnSeconds });
       break;
     case 'chargeAgain':
       for (const u of s.units) {
         if (u.side !== side || !isFighting(u) || u.engaged.length) continue;
         if (u !== gu && !(isCav(u.type) && dist(u, gu) <= 1.8)) continue;
         u.boost = RT.chargeAgainSpeed;
-        u.boostUntil = s.time + RT.turnSeconds * e.mpFraction;
+        u.boostUntil = s.time + RT.skillTurnSeconds * e.mpFraction;
         u.chargeReadyAt = {};
       }
       break;
@@ -828,8 +828,8 @@ function resolveImpact(s: RtState, u: RtUnit, t: RtUnit): boolean {
   }
   const hit = damageCalc(s, u, t, 'charge', u.runUp);
   const back = damageCalc(s, t, u, 'counter');
-  const dmgT = takeDamage(t, roll(s, hit), s);
-  const dmgU = takeDamage(u, roll(s, back), s);
+  const dmgT = takeDamage(t, roll(s, hit) * RT.combat.impactScale, s);
+  const dmgU = takeDamage(u, roll(s, back) * RT.combat.impactScale, s);
   u.impactAt = s.time;
   t.impactAt = s.time;
   s.events.push({ type: 'charge', unitId: u.id, targetId: t.id, arc: hit.arc, damage: dmgT, taken: dmgU });
