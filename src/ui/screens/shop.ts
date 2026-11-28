@@ -1,3 +1,6 @@
+import recruitArt from '../../assets/packs/pack-recruit-320.webp';
+import veteranArt from '../../assets/packs/pack-veteran-320.webp';
+import generalPackArt from '../../assets/packs/pack-general-320.webp';
 import { AGE_BY_ID } from '../../content/campaign/ages';
 import { eraUnitType, ladder } from '../../content/eraUnits';
 import { ECONOMY } from '../../meta/profile';
@@ -39,9 +42,15 @@ export function shopScreen(
       'Shop',
       () => app.back(),
       el(
-        'p',
-        { class: 'empty-note' },
-        'The shop opens with Antiquity. Win both Dawn of War battles to reach it.',
+        'div',
+        { class: 'shop-locked' },
+        el(
+          'div',
+          { class: 'locked-packs' },
+          ...[recruitArt, veteranArt, generalPackArt].map((src) => el('img', { src, alt: '' })),
+        ),
+        el('h2', {}, 'The shop opens with Antiquity'),
+        el('p', {}, 'Win both Dawn of War battles to reach it.'),
       ),
     );
   }
@@ -65,7 +74,8 @@ export function shopScreen(
       'btn primary',
     );
     buy.disabled = p.coins < price;
-    return el('div', { class: `pack ${kind}` }, el('h3', {}, title), el('p', {}, desc), buy);
+    const art = kind === 'general' ? generalPackArt : kind === 'veteran' ? veteranArt : recruitArt;
+    return el('div', { class: `pack ${kind}` }, el('img', { class: 'pack-art', src: art, alt: '' }), el('h3', {}, title), el('p', {}, desc), buy);
   };
   const tabs = el(
     'div',

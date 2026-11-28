@@ -75,6 +75,16 @@ export class App implements AppApi {
     this.screenHost.classList.remove('hidden');
     // The host is the element that scrolls (screens.css), so a new screen opens at the top.
     this.screenHost.scrollTop = 0;
+    // Entrance: the screen fades up and its cards follow one after another.
+    screen.classList.add('enter');
+    const cards = screen.querySelectorAll<HTMLElement>(
+      '.menu-tile, .age-node, .mini-card, .gen-card, .pack, .slot, .battle-card, .reveal, .facts li, .menu .btn',
+    );
+    cards.forEach((c, i) => {
+      c.classList.add('stagger');
+      c.style.setProperty('--i', String(Math.min(i, 18)));
+    });
+    window.setTimeout(() => screen.classList.remove('enter'), 900);
   }
 
   /** Pushes a screen (or replaces the top one if it is the same screen) and shows it. */

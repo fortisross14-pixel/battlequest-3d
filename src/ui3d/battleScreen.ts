@@ -1,7 +1,7 @@
 import { Cohesion, type Side } from '../core/types';
 import { badgeSvg } from '../render/pictograms';
 import type { RtAi } from '../rt/ai';
-import { angleTo, canShoot, damageCalc, dist, isFighting, isOnMap, isRouted, isShooter, shootRange, wrap } from '../rt/combat';
+import { angleTo, arcOf, canShoot, damageCalc, dist, isFighting, isOnMap, isRouted, isShooter, shootRange, wrap } from '../rt/combat';
 import { conditionsText, type Weather } from '../rt/conditions';
 import { RT } from '../rt/config';
 import { fatigueTier, formationsOf, type Formation, type Frontage } from '../rt/depth';
@@ -22,6 +22,7 @@ import type { P2, RtEvent, RtState, RtUnit } from '../rt/types';
 import type { Biome } from '../render3d/biome';
 import type { Ghost, OverlayState, View3D } from '../render3d/view3d';
 import { generalArt, troopArt } from '../ui/art';
+import { openBubble, type Bubble, type Petal } from './bubble';
 import { sound } from './sound';
 import { el } from '../ui/hud';
 import { attackLine, infoCard, RT_TAG_TEXT } from './info';
@@ -63,6 +64,7 @@ interface PointerInfo {
   sy: number;
   t: number;
   button: number;
+  type: string;
 }
 
 /**
@@ -95,7 +97,11 @@ export class BattleScreen {
   private acc = 0;
   private clockTime = 0;
   private pointers = new Map<number, PointerInfo>();
-  private mode: 'none' | 'pan' | 'order' | 'pinch' = 'none';
+  private mode: 'none' | 'pan' | 'order' | 'pinch' | 'box' = 'none';
+  private bubble: Bubble | null = null;
+  private balance = el('div', { class: 'b3-balance', title: 'Fighting strength left on the field: yours (blue) against theirs (red)' });
+  private lastStrength = new Map<string, { s: number; t: number }>();
+  private boxEl = el('div', { class: 'b3-box hidden' });
   private longTimer = 0;
   private ghosts: Ghost[] = [];
   private orderStart: P2 | null = null;
@@ -226,7 +232,8 @@ export class BattleScreen {
       mute.textContent = sound.muted ? '🔇' : '🔊';
     };
     speeds.append(mute);
-    this.top.append(menuBtn, title, weather, this.clock, this.losses, speeds);
+    this.balance.innerHTML = '<span class="lbl">Balance</span><div class="bar"><i class="blue"></i><i class="red"></i><em></em></div>';
+    this.top.append(menuBtn, title, weather, this.balance, this.clock, this.losses, speeds);
     const bottom = el('div', { class: 'b3-bottom' });
     const all = el('button', { class: 'btn b3-all' }, 'All') as HTMLButtonElement;
     const groupsBox = el('div', { class: 'b3-groups' });
@@ -255,10 +262,10 @@ export class BattleScreen {
       this.startBtn.onclick = () => this.startBattle();
       bottom.append(this.startBtn);
     }
-    this.root.append(this.badges, this.previewEl, this.top, this.toasts, this.chip, this.panel, bottom);
+    this.root.append(this.badges, this.boxEl, this.previewEl, this.top, this.toasts, this.chip, this.panel, bottom);
     for (const u of this.state.units) {
       const b = el('div', { class: `b3-badge ${u.side}` });
-      b.innerHTML = `${badgeSvg(u.type.symbol, u.side, 30, u.type.level ?? 1)}<div class="hp"><i></i></div>`;
+      b.innerHTML = `${badgeSvg(u.type.symbol, u.side, 32, u.type.level ?? 1)}<div class="hp"><i></i><b></b></div><span class="tag"></span>`;
       this.badges.append(b);
       this.badgeEls.set(u.id, b);
     }
@@ -493,7 +500,11 @@ export class BattleScreen {
     else this.tutorialEvent('attack', [t.id]);
   }
 
-  private tap(px: number, py: number, button: number, shift: boolean): void {
+  /**
+   * Left click / tap selects. Right click (laptop), or a tap with troops selected (tablet),
+   * opens the command bubble for that spot: the ground, an enemy, or your own troops.
+   */
+  private tap(px: number, py: number, button: number, shift: boolean, type = 'mouse'): void {
     const u = this.pick(px, py);
     const now = performance.now();
     const double = !!u && this.lastTap.id === u.id && now - this.lastTap.t < 350;
@@ -508,7 +519,18 @@ export class BattleScreen {
         return;
       }
     }
-    if (u && u.side === PLAYER && (button !== 2 || !this.selection.length)) {
+    const mouse = type === 'mouse';
+    const command = this.selection.length > 0 && (mouse ? button === 2 : !(u && u.side === PLAYER));
+    if (command) {
+      if (u && u.side !== PLAYER) this.enemyBubble(px, py, u);
+      else if (u && u.side === PLAYER) this.ownBubble(px, py, u);
+      else {
+        const g = this.view.screenToCell(px, py);
+        if (g) this.groundBubble(px, py, g);
+      }
+      return;
+    }
+    if (u && u.side === PLAYER) {
       if (isRouted(u)) {
         this.inspect = u.id;
         this.selection = [];
@@ -521,24 +543,170 @@ export class BattleScreen {
       else this.select([u.id]);
       return;
     }
-    if (u && u.side !== PLAYER) {
-      if (this.selection.length && this.phase === 'battle') {
-        // Touch: the first tap previews the attack, the second confirms (double tap: run).
-        // Mouse right-click attacks at once.
-        if (button === 2 || this.pendingAttack === u.id) {
-          this.issueAttack(u, double);
-          this.pendingAttack = null;
-        } else this.pendingAttack = u.id;
-      } else {
-        this.inspect = this.inspect === u.id ? null : u.id;
-      }
+    if (u) {
+      this.inspect = this.inspect === u.id ? null : u.id;
       return;
     }
-    this.pendingAttack = null;
-    const g = this.view.screenToCell(px, py);
-    if (!g) return;
-    if (this.selection.length) this.issueMove(g, null, double);
-    else this.inspect = null;
+    // Left click on open ground: clear the selection (laptop); on touch it keeps it.
+    if (mouse && button === 0) this.select([]);
+    this.inspect = null;
+  }
+
+  // ---------- The command bubble ----------
+
+  private closeBubble(): void {
+    this.bubble?.close();
+    this.bubble = null;
+  }
+
+  private groundBubble(px: number, py: number, g: P2): void {
+    if (this.phase === 'deploy') {
+      this.issueMove(g, null, false);
+      return;
+    }
+    const us = this.selectedUnits();
+    const petals: Petal[] = [
+      { icon: '➜', label: 'Move', tone: 'move', run: () => this.issueMove(g, null, false) },
+      { icon: '»', label: 'Run', tone: 'move', hint: 'tires', run: () => this.issueMove(g, null, true) },
+    ];
+    const forms = (['line', 'column', 'shieldwall', 'square'] as Formation[]).filter((f) => us.some((x) => formationsOf(x.type).includes(f)));
+    if (forms.includes('column'))
+      petals.push({
+        icon: '▯',
+        label: 'March',
+        hint: 'in column',
+        tone: 'move',
+        run: () => {
+          applyCommand(this.state, { type: 'shape', unitIds: this.selection, formation: 'column' });
+          this.issueMove(g, null, false);
+        },
+      });
+    petals.push({ icon: '■', label: 'Halt', run: () => this.halt() });
+    this.bubble = openBubble(this.root, px, py, petals);
+  }
+
+  private enemyBubble(px: number, py: number, t: RtUnit): void {
+    if (this.phase !== 'battle') return;
+    const us = this.selectedUnits();
+    const shooters = us.filter((u) => isShooter(u.type));
+    const fighters = us.filter((u) => !isShooter(u.type));
+    const petals: Petal[] = [];
+    if (shooters.length)
+      petals.push({
+        icon: '➶',
+        label: 'Shoot',
+        hint: shooters.length < us.length ? 'archers' : 'walk into range',
+        tone: 'attack',
+        run: () => this.issueAttack(t, false),
+      });
+    if (fighters.length || !shooters.length) {
+      petals.push({ icon: '⚔', label: 'Charge', hint: 'run in', tone: 'attack', run: () => this.issueAttack(t, true) });
+      petals.push({ icon: '⚒', label: 'Attack', hint: 'walk in', tone: 'attack', run: () => this.issueAttack(t, false) });
+    }
+    petals.push({ icon: 'ⓘ', label: 'Info', run: () => this.openInfo(t.id) });
+    const card = el('div', { class: 'b3-attack' });
+    const lines = us.slice(0, 3).map((u) => attackLine(this.state, u, t));
+    card.append(
+      el('b', {}, t.type.name),
+      ...lines.map((l) => el('div', { class: l.good ? 'good' : 'bad' }, l.text)),
+      ...(lines[0] ? [el('small', {}, lines[0].detail)] : []),
+    );
+    this.bubble = openBubble(this.root, px, py, petals, card);
+  }
+
+  private ownBubble(px: number, py: number, u: RtUnit): void {
+    const us = this.selectedUnits();
+    const forms = (['line', 'column', 'shieldwall', 'square'] as Formation[]).filter((f) => us.some((x) => formationsOf(x.type).includes(f)));
+    const petals: Petal[] = [
+      { icon: '■', label: 'Halt', run: () => this.halt() },
+      { icon: '⛨', label: 'Brace', run: () => this.hold() },
+      ...forms.map((f) => ({
+        icon: FORMATION_LABEL[f].split(' ')[0]!,
+        label: FORMATION_LABEL[f].split(' ').slice(1).join(' '),
+        run: () => {
+          const r = applyCommand(this.state, { type: 'shape', unitIds: this.selection, formation: f });
+          if (!r.ok) this.toast(r.reason, 'bad');
+        },
+      })),
+      { icon: 'ⓘ', label: 'Info', run: () => this.openInfo(u.id) },
+    ];
+    this.bubble = openBubble(this.root, px, py, petals.slice(0, 7));
+  }
+
+  // ---------- Who hits whom ----------
+
+  /** The worst side this unit is being hit from in melee (null if none or only the front). */
+  private worstArc(u: RtUnit): 'flank' | 'rear' | null {
+    if (!isFighting(u) || !u.engaged.length) return null;
+    let worst: 'flank' | 'rear' | null = null;
+    for (const id of u.engaged) {
+      const f = unitById(this.state, id);
+      if (!f) continue;
+      const a = arcOf(u, f);
+      if (a === 'rear') return 'rear';
+      if (a === 'flank') worst = 'flank';
+    }
+    return worst;
+  }
+
+  /** A word that rises from a unit and fades (charges, flank hits, losses). */
+  private floatText(u: RtUnit, text: string, kind: string, alpha = 1): void {
+    if (!this.seen(u)) return;
+    const a = this.view.armies?.anchor(u, alpha) ?? { x: u.x, y: u.y };
+    const p = this.view.project(a.x, a.y, 4.2);
+    if (!p.visible) return;
+    const f = el('div', { class: `b3-float ${kind}` }, text);
+    f.style.left = `${p.x.toFixed(0)}px`;
+    f.style.top = `${p.y.toFixed(0)}px`;
+    this.badges.append(f);
+    window.setTimeout(() => f.remove(), 1500);
+  }
+
+  /** Every second, a unit that lost men shows how many. */
+  private lossFloats(alpha: number): void {
+    const now = this.state.time;
+    for (const u of this.state.units) {
+      if (u.status !== 'active' || u.reserve) continue;
+      const last = this.lastStrength.get(u.id);
+      if (!last) {
+        this.lastStrength.set(u.id, { s: u.strength, t: now });
+        continue;
+      }
+      if (now - last.t < 1) continue;
+      const lost = Math.round(last.s - u.strength);
+      if (lost >= 3) this.floatText(u, `−${lost}`, u.side === PLAYER ? 'loss mine' : 'loss theirs', alpha);
+      this.lastStrength.set(u.id, { s: u.strength, t: now });
+    }
+  }
+
+  // ---------- Box select ----------
+
+  private drawBox(p: PointerInfo): void {
+    const x = Math.min(p.sx, p.x);
+    const y = Math.min(p.sy, p.y);
+    const b = this.boxEl;
+    b.classList.remove('hidden');
+    b.style.left = `${x}px`;
+    b.style.top = `${y}px`;
+    b.style.width = `${Math.abs(p.x - p.sx)}px`;
+    b.style.height = `${Math.abs(p.y - p.sy)}px`;
+  }
+
+  private boxSelect(p: PointerInfo, add: boolean): void {
+    this.boxEl.classList.add('hidden');
+    const x0 = Math.min(p.sx, p.x);
+    const x1 = Math.max(p.sx, p.x);
+    const y0 = Math.min(p.sy, p.y);
+    const y1 = Math.max(p.sy, p.y);
+    const inside = this.ownUnits()
+      .filter((u) => isFighting(u))
+      .filter((u) => {
+        const q = this.view.project(u.x, u.y, 0.6);
+        return q.visible && q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1;
+      })
+      .map((u) => u.id);
+    if (add) this.select([...new Set([...this.selection, ...inside])]);
+    else this.select(inside);
   }
 
   // ---------- Input ----------
@@ -558,6 +726,7 @@ export class BattleScreen {
   private bindInput(): void {
     const c = this.view.canvas;
     this.on(c, 'contextmenu', (e) => e.preventDefault());
+    this.on(document.documentElement, 'pointerleave', () => (this.mouseAt = null));
     this.on(c, 'pointerdown', (e) => this.down(e));
     this.on(window, 'pointermove', (e) => this.move(e));
     this.on(window, 'pointerup', (e) => this.up(e));
@@ -573,7 +742,17 @@ export class BattleScreen {
   private down(e: PointerEvent): void {
     sound.unlock();
     this.view.canvas.setPointerCapture?.(e.pointerId);
-    const p: PointerInfo = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), button: e.button };
+    const p: PointerInfo = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      sx: e.clientX,
+      sy: e.clientY,
+      t: performance.now(),
+      button: e.button,
+      type: e.pointerType,
+    };
+    this.closeBubble();
     this.pointers.set(e.pointerId, p);
     if (this.pointers.size === 2) {
       window.clearTimeout(this.longTimer);
@@ -588,20 +767,25 @@ export class BattleScreen {
       this.mode = 'pan';
       return;
     }
-    // Hold still, then drag: an order with a facing.
+    // Touch: hold still, then drag: an order with a facing (mouse: right-drag).
     window.clearTimeout(this.longTimer);
-    if (this.selection.length && e.button !== 2) {
+    if (e.pointerType === 'mouse') return;
+    if (this.selection.length) {
       this.longTimer = window.setTimeout(() => {
         if (this.mode === 'none' && this.pointers.has(p.id)) this.beginOrder(p);
       }, LONG_PRESS);
     } else if (e.button === 0) {
-      // Nothing selected: holding a unit opens its card.
+      // Nothing selected: holding a unit opens its card; holding the ground starts a box.
       this.longTimer = window.setTimeout(() => {
         if (this.mode !== 'none' || !this.pointers.has(p.id)) return;
         const u = this.pick(p.sx, p.sy);
         if (u) {
           this.mode = 'pinch'; // swallow the release
           this.openInfo(u.id);
+        } else {
+          this.mode = 'box';
+          this.drawBox(p);
+          navigator.vibrate?.(8);
         }
       }, LONG_PRESS + 120);
     }
@@ -628,6 +812,7 @@ export class BattleScreen {
 
   private move(e: PointerEvent): void {
     const p = this.pointers.get(e.pointerId);
+    if (e.pointerType === 'mouse') this.mouseAt = { x: e.clientX, y: e.clientY, t: performance.now() };
     if (e.pointerType === 'mouse' && !p && e.target === this.view.canvas) {
       const u = this.selection.length ? this.pick(e.clientX, e.clientY) : null;
       this.hoverEnemy = u && u.side !== PLAYER ? u.id : null;
@@ -649,7 +834,13 @@ export class BattleScreen {
     if (this.mode === 'none' && moved > TAP_SLOP) {
       window.clearTimeout(this.longTimer);
       if (p.button === 2 && this.selection.length) this.beginOrder(p);
+      // Laptop: left-drag draws a selection box (Alt + drag or the middle button pans).
+      else if (p.type === 'mouse' && p.button === 0 && !e.altKey) this.mode = 'box';
       else this.mode = 'pan';
+    }
+    if (this.mode === 'box') {
+      this.drawBox(p);
+      return;
     }
     if (this.mode === 'pan') {
       if (p.button === 2 || (e.pointerType === 'mouse' && e.altKey)) this.view.rotate(dx * 0.006);
@@ -670,13 +861,15 @@ export class BattleScreen {
       if (this.pointers.size === 0) this.mode = 'none';
       return;
     }
-    if (this.mode === 'order' && this.orderStart) {
+    if (this.mode === 'box') {
+      this.boxSelect(p, e.shiftKey || e.ctrlKey || e.metaKey);
+    } else if (this.mode === 'order' && this.orderStart) {
       const g = this.view.screenToCell(p.x, p.y);
       const facing = g && dist(g, this.orderStart) > 0.35 ? angleTo(this.orderStart, g) : null;
       this.issueMove(this.orderStart, facing, false);
       if (facing !== null) this.tutorialEvent('move', []);
     } else if (this.mode === 'none') {
-      this.tap(p.x, p.y, p.button, e.shiftKey || e.ctrlKey || e.metaKey);
+      this.tap(p.x, p.y, p.button, e.shiftKey || e.ctrlKey || e.metaKey, p.type);
     }
     this.mode = 'none';
     this.ghosts = [];
@@ -697,6 +890,14 @@ export class BattleScreen {
     if (down) this.keys.add(k);
     else this.keys.delete(k);
     if (!down) return;
+    if (this.bubble?.open && /^[1-9]$/.test(k)) {
+      if (this.bubble.pick(Number(k))) this.bubble = null;
+      return;
+    }
+    if (k === 'escape' && this.bubble?.open) {
+      this.closeBubble();
+      return;
+    }
     if (k === ' ') {
       e.preventDefault();
       if (this.phase === 'battle') this.setPaused(!this.paused);
@@ -728,10 +929,21 @@ export class BattleScreen {
     }
   }
 
+  private mouseAt: { x: number; y: number; t: number } | null = null;
+
   private keyPan(dt: number): void {
     const s = this.view.dist * 0.9 * dt;
     let r = 0;
     let f = 0;
+    // Laptop: the mouse at the screen's edge scrolls the view (as in strategy games).
+    const m = this.mouseAt;
+    if (m && !this.pointers.size && performance.now() - m.t < 4000 && document.hasFocus()) {
+      const E = 10;
+      if (m.x <= E) r -= s;
+      if (m.x >= innerWidth - E) r += s;
+      if (m.y <= E) f += s;
+      if (m.y >= innerHeight - E) f -= s;
+    }
     if (this.keys.has('a') || this.keys.has('arrowleft')) r -= s;
     if (this.keys.has('d') || this.keys.has('arrowright')) r += s;
     if (this.keys.has('w') || this.keys.has('arrowup')) f += s;
@@ -932,7 +1144,7 @@ export class BattleScreen {
 
   /** The preview card next to the enemy being targeted: the deciding numbers first. */
   private updatePreview(alpha: number): void {
-    const id = this.phase === 'battle' ? (this.pendingAttack ?? this.hoverEnemy) : null;
+    const id = this.phase === 'battle' && !this.bubble?.open ? (this.pendingAttack ?? this.hoverEnemy) : null;
     const t = id ? unitById(this.state, id) : undefined;
     const us = this.selectedUnits();
     if (!t || !isOnMap(t) || !us.length) {
@@ -1072,6 +1284,11 @@ export class BattleScreen {
           break;
         case 'charge': {
           sound.clash();
+          {
+            const t = unitById(this.state, e.targetId);
+            if (t && e.arc !== 'front') this.floatText(t, e.arc === 'rear' ? 'REAR CHARGE!' : 'FLANK CHARGE!', `arc ${e.arc}`);
+            else if (t) this.floatText(t, 'CHARGE', 'arc front');
+          }
           const u = unitById(this.state, e.unitId);
           if (u?.side === PLAYER && (e.arc === 'flank' || e.arc === 'rear')) {
             this.toast(`${e.arc === 'flank' ? 'Flank' : 'Rear'} charge!`, 'good');
@@ -1172,6 +1389,24 @@ export class BattleScreen {
         `<span class="blue">You <b>${pct(lb)}</b><small>/${pct(s.sides.blue.breakpoint)}</small></span>` +
         `<span class="red">Enemy <b>${pct(lr)}</b><small>/${pct(s.sides.red.breakpoint)}</small></span>`;
     }
+    // Who is winning: fighting strength still in the field on each side.
+    const power = (side: Side) =>
+      s.units
+        .filter((u) => u.side === side && isOnMap(u) && !isRouted(u))
+        .reduce((t, u) => t + u.type.stats.cost * (u.strength / 100) * [1, 0.85, 0.6, 0][u.cohesion]!, 0);
+    const pb = power('blue');
+    const pr = power('red');
+    const share = pb + pr > 0 ? pb / (pb + pr) : 0.5;
+    const blueBar = this.balance.querySelector('.blue') as HTMLElement;
+    const w = `${(share * 100).toFixed(1)}%`;
+    if (blueBar.style.width !== w) {
+      blueBar.style.width = w;
+      (this.balance.querySelector('.red') as HTMLElement).style.width = `${(100 - share * 100).toFixed(1)}%`;
+      const em = this.balance.querySelector('em') as HTMLElement;
+      em.textContent = share > 0.58 ? 'Winning' : share < 0.42 ? 'Losing' : 'Even';
+      this.balance.dataset.v = share > 0.58 ? 'up' : share < 0.42 ? 'down' : 'even';
+    }
+    this.lossFloats(alpha);
     const ws = s.units;
     for (const u of ws) {
       const b = this.badgeEls.get(u.id)!;
@@ -1188,6 +1423,15 @@ export class BattleScreen {
         }
         const hp = b.querySelector('i') as HTMLElement;
         hp.style.width = `${Math.max(0, u.strength)}%`;
+        const num = b.querySelector('.hp b') as HTMLElement;
+        const n = String(Math.round(u.strength));
+        if (num.textContent !== n) num.textContent = n;
+        // Hit in the flank or from behind: say so on the badge.
+        const arc = this.worstArc(u);
+        const tag = b.querySelector('.tag') as HTMLElement;
+        const tt = arc === 'rear' ? 'REAR' : arc === 'flank' ? 'FLANKED' : u.engaged.length ? '⚔' : '';
+        if (tag.textContent !== tt) tag.textContent = tt;
+        b.dataset.arc = arc ?? '';
         b.dataset.c = String(u.cohesion);
         b.classList.toggle('sel', this.selection.includes(u.id));
         b.classList.toggle('hit', s.time - u.hitAt < 0.25);

@@ -1,11 +1,22 @@
 import { AGES, AGE_BY_ID } from '../../content/campaign/battles';
 import { ageProgress, isAgeUnlocked, newestUnlockedAge } from '../../meta/campaign';
+import { generalArt } from '../art';
 import { el } from '../hud';
 import { shell, type AppApi } from './common';
 import { emblemSvg, sealSvg } from './emblems';
 
 /** Space between ages on the strip (px). */
-const STEP = 230;
+const STEP = 262;
+
+/** The face of each age on its card (the age's best-known commander). */
+const AGE_HERO: Record<number, string> = {
+  0: 'ramessesII',
+  1: 'alexander',
+  2: 'caesar',
+  3: 'charlemagne',
+  4: 'saladin',
+  5: 'odaNobunaga',
+};
 
 function yearLabel(y: number): string {
   return y < 0 ? `${-y} BC` : y < 1000 ? `AD ${y}` : String(y);
@@ -40,6 +51,8 @@ export function timelineScreen(app: AppApi): HTMLElement {
       },
       el('span', { class: 'age-num' }, age.id === 0 ? 'Tutorial' : `Age ${age.id}`),
     );
+    const hero = generalArt(AGE_HERO[age.id] ?? '');
+    if (hero) node.append(el('img', { class: 'age-hero', src: hero, alt: '' }));
     const icon = el('span', { class: 'age-emblem' });
     icon.innerHTML = open ? emblemSvg(age.emblem) : sealSvg();
     node.append(

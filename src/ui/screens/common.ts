@@ -59,12 +59,22 @@ export function shell(
   back: (() => void) | null,
   ...body: HTMLElement[]
 ): HTMLElement {
+  // "Antiquity · 0/10 battles · 0/51 ★": the first part is the title, the rest a subtitle.
+  const [main, ...rest] = title.split(' · ');
+  const stars = Object.values(app.profile.battles).reduce((t, b) => t + b.stars, 0);
+  const backBtn = back ? button('‹', back, 'btn back-btn') : el('span', { class: 'back-btn' });
+  if (back) backBtn.setAttribute('aria-label', 'Back');
   const head = el(
     'header',
     { class: 'screen-head' },
-    back ? button('‹ Back', back) : el('span', {}),
-    el('h1', {}, title),
-    coins(app.profile),
+    backBtn,
+    el(
+      'div',
+      { class: 'head-title' },
+      el('h1', {}, main ?? title),
+      rest.length ? el('p', { class: 'head-sub' }, rest.join(' · ')) : '',
+    ),
+    el('div', { class: 'head-pills' }, el('span', { class: 'pill stars-pill' }, `★ ${stars}`), coins(app.profile)),
   );
   return el('div', { class: 'screen' }, head, el('main', { class: 'screen-body' }, ...body));
 }
