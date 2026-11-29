@@ -180,6 +180,28 @@ Not done in Wave C:
 - typecheck, lint and build pass; 1,035 tests pass, including the one agreed new test (`tests/meta/presets.test.ts`: save, legal load, old saves);
 - a scripted click-through with screenshots, with no console errors: menu, settings, army filters, troop sheet, compare, saved armies, Armory, pack opening and skip, the themed age map, victory with star reasons.
 
+## Wave D: art, ceremonies, history, Chronicle (done)
+
+- **The owner's art**: sliced into `src/assets/presentation/`; the source sheets are in `art-sheets/`.
+  - The main menu uses the hero painting and the logo; the Continue panel uses the age painting.
+  - The timeline cards and the headers of the age map and briefing carry each age's painting.
+  - Victory and Defeat are painted behind the frame; the picture of the field stays inside it.
+- **Age ceremony** (`screens/ceremony.ts`): when a win completes an age, two scenes play after the rewards, and both can be skipped:
+  1. Age complete: battles won, stars, troops, generals.
+  2. A new age opens: the new age's name and years, plus the troops, generals and coins it grants. These were already granted by the result; the scene only shows them.
+- **History**:
+  - `content/campaign/history.ts` gives 87 entries: where, what led to it, why it mattered, what happened, what followed, how sure we are, and sources. For Ages 1–4 the briefs are thin, so most of these entries rest on well-established general history. The helper's notes on thin briefs and two corrected source citations (Legnano, Carrhae) are in the Wave D commit.
+  - The briefing has an optional History section; the outcome stays sealed until you have fought the battle.
+  - The debrief shows "In history" apart from your own result.
+- **Chronicle** (`screens/chronicle.ts`, on the main menu): Great battles, Great commanders (recruited or faced), Armies of history, The ages, Your campaign. Entries open as you play.
+- **The opening story is removed**: the game opens on the menu.
+- **Reset progress** in Settings is one button and then a confirmation.
+
+**Tested**:
+- typecheck, lint and build pass; 1,035 tests pass;
+- a scripted click-through with no console errors: menu, settings reset prompt, briefing history, Chronicle (battle sheet, ages), a winning battle through to Victory, stats with "In history", rewards, the age ceremony and the new age's map;
+- one frame strip of the ceremony (`presentation/wave-d-ceremony-strip.jpg`).
+
 ## Next
 
 - **Wave C**: the rest of the menus, then `docs/art/PRESENTATION_ART_REQUEST.md`:
