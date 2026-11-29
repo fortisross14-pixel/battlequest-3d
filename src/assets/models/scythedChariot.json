@@ -1,0 +1,39 @@
+{
+ "name": "scythedChariot",
+ "vertices": 1129,
+ "indices": 5754,
+ "frames": 48,
+ "clips": [
+  {
+   "name": "idle",
+   "start": 0,
+   "frames": 8
+  },
+  {
+   "name": "walk",
+   "start": 8,
+   "frames": 16
+  },
+  {
+   "name": "melee",
+   "start": 24,
+   "frames": 12
+  },
+  {
+   "name": "shoot",
+   "start": 36,
+   "frames": 12
+  }
+ ],
+ "min": [
+  -0.4067170023918152,
+  -0.04349173605442047,
+  -0.5350000262260437
+ ],
+ "max": [
+  1.0256664752960205,
+  1.19160795211792,
+  0.5350000262260437
+ ],
+ "triangles": 1918
+}

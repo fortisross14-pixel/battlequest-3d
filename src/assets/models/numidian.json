@@ -1,0 +1,39 @@
+{
+ "name": "numidian",
+ "vertices": 683,
+ "indices": 3390,
+ "frames": 48,
+ "clips": [
+  {
+   "name": "idle",
+   "start": 0,
+   "frames": 8
+  },
+  {
+   "name": "walk",
+   "start": 8,
+   "frames": 16
+  },
+  {
+   "name": "melee",
+   "start": 24,
+   "frames": 12
+  },
+  {
+   "name": "shoot",
+   "start": 36,
+   "frames": 12
+  }
+ ],
+ "min": [
+  -0.44949012994766235,
+  -0.03259555250406265,
+  -0.17309051752090454
+ ],
+ "max": [
+  0.5713765621185303,
+  1.1442782878875732,
+  0.22236725687980652
+ ],
+ "triangles": 1130
+}

@@ -92,7 +92,7 @@ export class Armies {
     for (const u of state.units) {
       const p = figurePlan(u.type);
       add(p.kind, u.side, p.count);
-      for (const e of p.extras ?? []) add(e.kind, u.side, e.count);
+      for (const e of p.extras ?? []) add(meshKind(e), u.side, e.count);
     }
     const next = new Map<string, number>();
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -112,8 +112,8 @@ export class Armies {
     for (const u of state.units) {
       const plan = figurePlan(u.type);
       const figs: Fig[] = [];
-      const mk = (kind: FigureKind, extra: boolean, slot: number) => {
-        const key = `${kind}-${u.side}`;
+      const mk = (kind: FigureKind, extra: boolean, slot: number, mesh: FigureKind = kind) => {
+        const key = `${mesh}-${u.side}`;
         const index = next.get(key)!;
         next.set(key, index + 1);
         figs.push({
@@ -142,7 +142,16 @@ export class Armies {
         for (const f of figs) if (f.kind === plan.kind) em.setX(f.index, emblemOf());
         em.needsUpdate = true;
       }
-      for (const e of plan.extras ?? []) for (let i = 0; i < e.count; i++) mk(e.kind, true, i);
+      for (const e of plan.extras ?? []) {
+        const mesh = meshKind(e);
+        for (let i = 0; i < e.count; i++) mk(e.kind, true, i, mesh);
+        const m = this.vats.has(`${mesh}-${u.side}`) ? this.meshes.get(`${mesh}-${u.side}`)! : null;
+        if (m) {
+          const em = m.geometry.getAttribute('aEmblem') as THREE.InstancedBufferAttribute;
+          for (const f of figs) if (f.extra && f.key === `${mesh}-${u.side}`) em.setX(f.index, Math.floor(this.rnd() * 4));
+          em.needsUpdate = true;
+        }
+      }
       const uf: UnitFigs = { unitId: u.id, side: u.side, plan, figs, px: u.x, py: u.y, pa: u.angle };
       this.units.set(u.id, uf);
       // Start in formation.
@@ -372,6 +381,11 @@ export class Armies {
   dispose(): void {
     for (const m of this.meshes.values()) m.dispose();
   }
+}
+
+/** The mesh an extra figure is drawn with: its baked model when it has one. */
+function meshKind(e: { kind: FigureKind; model?: string }): FigureKind {
+  return (e.model ? `vat_${e.model}` : e.kind) as FigureKind;
 }
 
 export function aliveCount(plan: FigurePlan, strength: number): number {

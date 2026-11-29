@@ -1,0 +1,39 @@
+{
+ "name": "horseArcherFur",
+ "vertices": 676,
+ "indices": 3408,
+ "frames": 52,
+ "clips": [
+  {
+   "name": "idle",
+   "start": 0,
+   "frames": 8
+  },
+  {
+   "name": "walk",
+   "start": 8,
+   "frames": 16
+  },
+  {
+   "name": "melee",
+   "start": 24,
+   "frames": 12
+  },
+  {
+   "name": "shoot",
+   "start": 36,
+   "frames": 16
+  }
+ ],
+ "min": [
+  -0.44949012994766235,
+  -0.031932659447193146,
+  -0.1386098563671112
+ ],
+ "max": [
+  0.5713765621185303,
+  0.8839486241340637,
+  0.16853781044483185
+ ],
+ "triangles": 1136
+}

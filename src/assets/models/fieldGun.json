@@ -1,0 +1,39 @@
+{
+ "name": "fieldGun",
+ "vertices": 148,
+ "indices": 792,
+ "frames": 28,
+ "clips": [
+  {
+   "name": "idle",
+   "start": 0,
+   "frames": 4
+  },
+  {
+   "name": "walk",
+   "start": 4,
+   "frames": 4
+  },
+  {
+   "name": "melee",
+   "start": 8,
+   "frames": 4
+  },
+  {
+   "name": "shoot",
+   "start": 12,
+   "frames": 16
+  }
+ ],
+ "min": [
+  -0.49469074606895447,
+  -0.004999995231628418,
+  -0.2150000035762787
+ ],
+ "max": [
+  0.588459849357605,
+  0.485622376203537,
+  0.2150000035762787
+ ],
+ "triangles": 264
+}

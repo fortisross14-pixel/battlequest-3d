@@ -311,7 +311,216 @@ def eagleJaguar(s):
     return 'sword'
 
 
-MODELS = {f.__name__: f for f in [hoplite, sarissa, egyptSpear, egyptArcher, greekArcher, peltast, sparabara, italicSpear, velite, legionary, legioX, auxArcher, sacredBand,
+# ---------- Session 3: horses, riders, chariots, elephants, guns, generals ----------
+
+def rider(s, cloth=None, trim=None, barding=False):
+    s.horse(cloth=cloth, trim=trim, barding=barding)
+    s.seat()
+    s.mount = 'horse'
+
+
+def lightHorseJav(s):
+    rider(s)
+    s.body(tunic='team', armour='tunic', legs='bare', kilt='team')
+    s.beard()
+    s.helmet('headband', crest='teamTrim')
+    s.javelins(2)
+    return 'javelin'
+
+
+def numidian(s):
+    rider(s)
+    s.body(tunic='team', armour='tunic', legs='bare', kilt='team')
+    s.helmet('headband', crest='white')
+    s.shield('parma', row=0, rim='wood', body='hide')
+    s.javelins(2)
+    return 'javelin'
+
+
+def iberianHorse(s):
+    rider(s, cloth='teamDark')
+    s.body(tunic='team', armour='leather', legs='bare', kilt='team')
+    s.beard()
+    s.helmet('montefortino', crest='team')
+    s.shield('round', row=0, rim='iron')
+    s.spear(1.1)
+    return 'spear'
+
+
+def horseArcherCap(s):
+    rider(s)
+    s.body(tunic='team', armour='tunic', legs='trousers', kilt='team', sleeves=True)
+    s.beard()
+    s.helmet('thracian', crest='team')
+    s.bow()
+    return 'bow'
+
+
+def horseArcherFur(s):
+    rider(s)
+    s.body(tunic='team', armour='leather', legs='trousers', kilt='team', sleeves=True)
+    s.helmet('hood', crest='fur')
+    s.bow()
+    return 'bow'
+
+
+def earlyHorse(s):
+    rider(s)
+    s.body(tunic='team', armour='tunic', legs='trousers', kilt='team', sleeves=True)
+    s.beard()
+    s.helmet('spangenhelm')
+    s.shield('round', row=2, rim='iron', body='wood')
+    s.spear(1.1)
+    return 'spear'
+
+
+def hobelar(s):
+    rider(s)
+    s.body(tunic='team', armour='jack', legs='hose', kilt=None, sleeves=True)
+    s.helmet('kettle')
+    s.javelins(2)
+    return 'javelin'
+
+
+def lightLancer(s):
+    rider(s)
+    s.body(tunic='team', armour='jack', legs='hose', kilt=None, sleeves=True)
+    s.helmet('morion', crest='team')
+    s.spear(1.25)
+    return 'spear'
+
+
+def sipahi(s):
+    rider(s, cloth='teamDark', trim='gold')
+    s.body(tunic='team', armour='mail', legs='trousers', kilt=None, sleeves=True)
+    s.beard()
+    s.helmet('turban')
+    s.shield('round', row=2, rim='gold')
+    s.spear(1.2)
+    return 'spear'
+
+
+def companion(s):
+    rider(s, cloth='teamDark', trim='gold')
+    s.body(tunic='team', armour='linen', legs='bare', kilt='team', trim='gold')
+    s.beard()
+    s.helmet('boeotian')
+    s.spear(1.3)
+    return 'spear'
+
+
+def cataphract(s):
+    rider(s, barding=True)
+    s.body(tunic='team', armour='mail', legs='mail', kilt=None)
+    s.helmet('spangenhelm')
+    s.spear(1.45)
+    return 'spear'
+
+
+def norman(s):
+    rider(s)
+    s.body(tunic='team', armour='mail', legs='mail', kilt=None)
+    s.helmet('nasal')
+    s.shield('kite', row=2, rim='iron')
+    s.spear(1.35)
+    return 'spear'
+
+
+def turbanHeavy(s):
+    rider(s, cloth='teamDark', trim='gold')
+    s.body(tunic='team', armour='mail', legs='trousers', kilt=None, sleeves=True)
+    s.beard()
+    s.helmet('turban')
+    s.shield('round', row=2, rim='bronze')
+    s.spear(1.25)
+    return 'spear'
+
+
+def crusader(s):
+    rider(s, cloth='white', trim='team')
+    s.body(tunic='white', armour='surcoat', legs='mail', kilt=None)
+    s.helmet('bascinet', crest='team')
+    s.shield('heater', row=2, rim='iron')
+    s.spear(1.35)
+    return 'spear'
+
+
+def knight(s):
+    rider(s, cloth='team', trim='teamTrim')
+    s.body(tunic='team', armour='surcoat', legs='mail', kilt=None)
+    s.helmet('bascinet', crest='teamTrim')
+    s.shield('heater', row=2, rim='iron')
+    s.spear(1.35)
+    return 'spear'
+
+
+def gendarme(s):
+    rider(s, cloth='team', barding=True)
+    s.body(tunic='team', armour='plate', legs='plate', kilt=None)
+    s.helmet('bascinet', crest='team')
+    s.spear(1.4)
+    return 'spear'
+
+
+def chariotArcher(s):
+    s.chariot()
+    s.body(tunic='white', armour='bare', legs='bare', kilt='white', trim='team')
+    s.helmet('wig')
+    s.bow()
+    return 'bow'
+
+
+def scythedChariot(s):
+    s.chariot(scythed=True)
+    s.body(tunic='team', armour='tunic', legs='trousers', kilt='team', sleeves=True)
+    s.beard()
+    s.helmet('tiara')
+    s.javelins(2)
+    return 'javelin'
+
+
+def warElephant(s):
+    s.elephant()
+    s.body(tunic='team', armour='tunic', legs='bare', kilt='team')
+    s.helmet('headband', crest='teamTrim')
+    s.javelins(1)
+    return 'javelin'
+
+
+def fieldGun(s):
+    s.cannon()
+    return 'cannon'
+
+
+def gunner(s):
+    s.body(tunic='team', armour='jack', legs='hose', kilt=None, sleeves=True)
+    s.beard()
+    s.helmet('headband', crest='teamDark')
+    s.spear(0.7)
+    return 'spear'
+
+
+def guardRider(s):
+    rider(s, cloth='team', trim='teamTrim')
+    s.body(tunic='team', armour='bronze', legs='greaves', kilt='team')
+    s.helmet('galea', crest='team')
+    s.shield('round', row=0, rim='bronze')
+    s.sword('gladius')
+    return 'sword'
+
+
+def generalRider(s):
+    rider(s, cloth='teamDark', trim='gold')
+    s.body(tunic='team', armour='bronze', legs='greaves', kilt='team', trim='gold')
+    s.beard()
+    s.helmet('corinthian', crest='gold')
+    s.part('cape', 'spine', lambda bm: s.box(bm, 0.03, 0.18, 0.2, (-0.08, 0, 0.42 - 0.04), bevel=0.01), 'team')
+    s.sword('gladius')
+    return 'sword'
+
+
+MODELS = {f.__name__: f for f in [lightHorseJav, numidian, iberianHorse, horseArcherCap, horseArcherFur, earlyHorse, hobelar, lightLancer, sipahi, companion, cataphract, norman, turbanHeavy, crusader, knight, gendarme, chariotArcher, scythedChariot, warElephant, fieldGun, gunner, guardRider, generalRider,
+                                    hoplite, sarissa, egyptSpear, egyptArcher, greekArcher, peltast, sparabara, italicSpear, velite, legionary, legioX, auxArcher, sacredBand,
                                     earlySpear, earlyArcher, earlySkirm, frankish, byzantine, varangian, medSpear, longbow, longbowElite, crossbowman, genoese,
                                     schiltron, menAtArms, pikeman, halberdier, landsknecht, arquebusier, janissary, samurai, mexica, eagleJaguar]}
 

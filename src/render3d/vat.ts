@@ -303,6 +303,11 @@ export function paletteTexture(side: Side): THREE.Texture {
     g.fillStyle = col === 'team' ? t.main : col === 'teamDark' ? t.dark : col === 'teamTrim' ? t.trim : col;
     g.fillRect((i % 16) * 64, Math.floor(i / 16) * 64, 64, 64);
   });
+  // Horse coats (bay, chestnut, grey, black), 0.25 apart in u like the emblems.
+  ['#6b4226', '#9a5a2e', '#b9b2a6', '#2e2620'].forEach((col, k) => {
+    g.fillStyle = col;
+    g.fillRect(k * 256, 128, 64, 64);
+  });
   for (let k = 0; k < 4; k++) {
     emblemRow0(g, k, k * 256, 256, side);
     emblem(g, k, k * 256, 512, side);

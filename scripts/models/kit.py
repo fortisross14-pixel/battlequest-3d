@@ -35,6 +35,11 @@ def cell_uv(name):
     return ((cx + 0.5) / 16, 1 - (cy + 0.5) / 16)
 
 
+# Horse coats: four cells 0.25 apart in u (palette row 2, y 128–192), so the per-soldier
+# emblem shift picks a coat too (bay, chestnut, grey, black). Painted in vat.ts.
+COAT_UV = (32 / 1024, 1 - 160 / 1024)
+
+
 def emblem_rect(row):
     """UV rect (u0, v0, u1, v1) of slot 0 in an emblem row (v up)."""
     y0 = 256 + 256 * row
@@ -53,6 +58,12 @@ class Soldier:
         self.name = name
         self.scene = bpy.context.scene
         self.parts = []
+        # Rider offset: parts built while set are moved by it (a rider sits on a horse).
+        self.off = Vector((0, 0, 0))
+        self.extra_bones = []  # (name, head, tail, parent)
+        self.hips_parent = None
+        self.mount = None  # 'horse' | 'chariot' | 'elephant' | 'gun'
+        self.rider_off = Vector((0, 0, 0))
 
     # ---------- geometry helpers ----------
     @staticmethod
@@ -95,9 +106,10 @@ class Soldier:
         build(bm)
         uv = bm.loops.layers.uv.new('UVMap')
         dec = bm.faces.layers.int.new('decal')
-        u, v = cell_uv(color)
+        coat = color == 'coat'
+        u, v = COAT_UV if coat else cell_uv(color)
         for f in bm.faces:
-            f[dec] = 0
+            f[dec] = 1 if coat else 0
             for lp in f.loops:
                 lp[uv].uv = (u, v)
         if decal:
@@ -110,12 +122,127 @@ class Soldier:
                     du = -(p.y - c.y) / (2 * ry) + 0.5
                     dv = (p.z - c.z) / (2 * rz) + 0.5
                     lp[uv].uv = (u0 + du * (u1 - u0), v0 + dv * (v1 - v0))
+        if self.off.length:
+            bmesh.ops.translate(bm, vec=self.off, verts=list(bm.verts))
         bm.to_mesh(me)
         bm.free()
         ob = bpy.data.objects.new(name, me)
         self.scene.collection.objects.link(ob)
         self.parts.append((ob, bone))
         return ob
+
+    # ---------- mounts ----------
+    def horse(self, cloth=None, trim=None, barding=False, prefix='h', at=(0, 0, 0), sc=1.0, coat='coat'):
+        """A low-poly horse facing +X, withers about 0.5 high; bones `{prefix}Body` etc."""
+        P, cyl, box, ico = self.part, self.cyl, self.box, self.ico
+        ax, ay, az = at
+        o = lambda x, y, z: (ax + x * sc, ay + y * sc, az + z * sc)  # noqa: E731
+        b = prefix
+        hide = 'iron' if barding else coat
+        P(f'{b}barrel', f'{b}Body', lambda bm: cyl(bm, 0.1 * sc, 0.1 * sc, 0.46 * sc, 8, o(0, 0, 0.43), (0, math.pi / 2, 0), (1.15, 1, 1)), hide)
+        P(f'{b}chest', f'{b}Body', lambda bm: ico(bm, 0.11 * sc, 1, o(0.22, 0, 0.45), (1, 0.95, 1.1)), hide)
+        P(f'{b}rump', f'{b}Body', lambda bm: ico(bm, 0.115 * sc, 1, o(-0.22, 0, 0.46), (1, 1, 1.05)), hide)
+        P(f'{b}neck', f'{b}Neck', lambda bm: cyl(bm, 0.062 * sc, 0.045 * sc, 0.24 * sc, 7, o(0.33, 0, 0.58), (0, -0.75, 0), (1.2, 0.9, 1)), hide)
+        P(f'{b}mane', f'{b}Neck', lambda bm: box(bm, 0.2 * sc, 0.02 * sc, 0.04 * sc, o(0.3, 0, 0.64), (0, -0.75, 0)), 'hair')
+        P(f'{b}head', f'{b}Head', lambda bm: cyl(bm, 0.045 * sc, 0.03 * sc, 0.17 * sc, 6, o(0.46, 0, 0.66), (0, math.pi / 2 + 0.7, 0), (1.25, 0.9, 1)), coat)
+        for sy in (-0.022, 0.022):
+            P(f'{b}ear{sy}', f'{b}Head', lambda bm, sy=sy: cyl(bm, 0.012 * sc, 0.0, 0.04 * sc, 4, o(0.41, sy, 0.73)), coat)
+        P(f'{b}tail', f'{b}Tail', lambda bm: cyl(bm, 0.025 * sc, 0.012 * sc, 0.22 * sc, 5, o(-0.36, 0, 0.38), (0, 0.4, 0)), 'hair')
+        for name, x, y in (('FL', 0.22, -0.07), ('FR', 0.22, 0.07), ('HL', -0.21, -0.07), ('HR', -0.21, 0.07)):
+            P(f'{b}{name}u', f'{b}{name}u', lambda bm, x=x, y=y: cyl(bm, 0.032 * sc, 0.022 * sc, 0.2 * sc, 6, o(x, y, 0.31)), hide if name[0] == 'F' or not barding else coat)
+            P(f'{b}{name}l', f'{b}{name}l', lambda bm, x=x, y=y: cyl(bm, 0.02 * sc, 0.018 * sc, 0.19 * sc, 6, o(x, y, 0.115)), coat)
+            P(f'{b}{name}h', f'{b}{name}l', lambda bm, x=x, y=y: cyl(bm, 0.022 * sc, 0.024 * sc, 0.03 * sc, 6, o(x, y, 0.015)), 'hair')
+            self.extra_bones += [
+                (f'{b}{name}u', o(x, y, 0.41), o(x, y, 0.21), f'{b}Body'),
+                (f'{b}{name}l', o(x, y, 0.21), o(x, y, 0.02), f'{b}{name}u'),
+            ]
+        if cloth:
+            # A caparison: cloth hanging from the saddle to the knees, with a trim band.
+            P(f'{b}cloth', f'{b}Body', lambda bm: cyl(bm, 0.13 * sc, 0.135 * sc, 0.58 * sc, 8, o(0, 0, 0.36), (0, math.pi / 2, 0), (1.25, 1.05, 1)), cloth)
+            if trim:
+                P(f'{b}clothTrim', f'{b}Body', lambda bm: cyl(bm, 0.137 * sc, 0.137 * sc, 0.6 * sc, 8, o(0, 0, 0.27), (0, math.pi / 2, 0), (0.18, 1.07, 1)), trim)
+        P(f'{b}saddle', f'{b}Body', lambda bm: box(bm, 0.14 * sc, 0.2 * sc, 0.04 * sc, o(-0.02, 0, 0.54), bevel=0.01), 'teamDark' if not cloth else 'leather')
+        self.extra_bones = [
+            (f'{b}Body', o(-0.1, 0, 0.45), o(0.1, 0, 0.45), None),
+            (f'{b}Neck', o(0.25, 0, 0.5), o(0.38, 0, 0.66), f'{b}Body'),
+            (f'{b}Head', o(0.38, 0, 0.67), o(0.52, 0, 0.6), f'{b}Neck'),
+            (f'{b}Tail', o(-0.32, 0, 0.47), o(-0.4, 0, 0.3), f'{b}Body'),
+        ] + self.extra_bones
+
+    def chariot(self, scythed=False):
+        """Two horses side by side ahead of a light car with two wheels."""
+        self.horse(prefix='h1', at=(0.5, 0.15, 0), sc=0.92)
+        self.horse(prefix='h2', at=(0.5, -0.15, 0), sc=0.92)
+        P, cyl, box = self.part, self.cyl, self.box
+        P('car', 'car', lambda bm: box(bm, 0.36, 0.42, 0.04, (-0.12, 0, 0.3), bevel=0.01), 'wood')
+        P('carFront', 'car', lambda bm: box(bm, 0.03, 0.42, 0.2, (0.05, 0, 0.4), bevel=0.008), 'team')
+        for sy in (-0.21, 0.21):
+            P(f'carSide{sy}', 'car', lambda bm, sy=sy: box(bm, 0.3, 0.02, 0.14, (-0.08, sy, 0.38), bevel=0.006), 'teamDark')
+        P('pole', 'car', lambda bm: cyl(bm, 0.012, 0.012, 0.62, 5, (0.3, 0, 0.36), (0, math.pi / 2 - 0.08, 0)), 'wood')
+        P('yoke', 'car', lambda bm: box(bm, 0.03, 0.46, 0.03, (0.62, 0, 0.5)), 'wood')
+        for sy in (-0.25, 0.25):
+            P(f'wheel{sy}', 'wheel', lambda bm, sy=sy: cyl(bm, 0.2, 0.2, 0.03, 10, (-0.14, sy, 0.2), (math.pi / 2, 0, 0)), 'wood')
+            P(f'hub{sy}', 'wheel', lambda bm, sy=sy: cyl(bm, 0.04, 0.04, 0.06, 6, (-0.14, sy, 0.2), (math.pi / 2, 0, 0)), 'bronze')
+            if scythed:
+                P(f'scythe{sy}', 'car', lambda bm, sy=sy: box(bm, 0.03, 0.22, 0.015, (-0.14, sy * 1.7, 0.2)), 'steel')
+        # A driver, still, beside the archer.
+        P('driver', 'car', lambda bm: box(bm, 0.1, 0.12, 0.2, (-0.1, -0.1, 0.42), bevel=0.01), 'white')
+        P('driverHead', 'car', lambda bm: self.ico(bm, 0.045, 1, (-0.09, -0.1, 0.57)), 'skin')
+        P('reins', 'car', lambda bm: box(bm, 0.5, 0.01, 0.01, (0.25, -0.1, 0.47), (0, 0.15, 0)), 'leather')
+        self.extra_bones += [('car', (-0.3, 0, 0.32), (0.05, 0, 0.32), 'h1Body'), ('wheel', (-0.14, -0.3, 0.2), (-0.14, 0.3, 0.2), 'car')]
+        # The archer stands in the car.
+        self.off = Vector((-0.16, 0.08, 0.3))
+        self.rider_off = Vector((-0.16, 0.08, 0.3))
+        self.hips_parent = 'car'
+        self.mount = 'chariot'
+
+    def elephant(self, cloth='team'):
+        """A war elephant, about 1.3 high, with a mahout and a howdah."""
+        P, cyl, box, ico = self.part, self.cyl, self.box, self.ico
+        grey = 'stone'
+        P('eBody', 'hBody', lambda bm: ico(bm, 0.4, 2, (0, 0, 0.8), (1.3, 0.95, 0.92)), grey)
+        P('eHead', 'hHead', lambda bm: ico(bm, 0.24, 1, (0.56, 0, 0.95), (1, 0.95, 1.05)), grey)
+        for sy in (-0.18, 0.18):
+            P(f'eEar{sy}', 'hHead', lambda bm, sy=sy: box(bm, 0.05, 0.22, 0.3, (0.48, sy * 1.25, 0.96), (0, 0, 0.3 if sy > 0 else -0.3), bevel=0.02), grey)
+            P(f'eTusk{sy}', 'hHead', lambda bm, sy=sy: cyl(bm, 0.025, 0.0, 0.25, 5, (0.78, sy * 0.5, 0.76), (0, math.pi / 2 + 0.5, 0)), 'white')
+        P('eTrunk1', 'hTrunk1', lambda bm: cyl(bm, 0.09, 0.07, 0.25, 7, (0.74, 0, 0.8), (0, 0.25, 0)), grey)
+        P('eTrunk2', 'hTrunk2', lambda bm: cyl(bm, 0.065, 0.04, 0.3, 7, (0.79, 0, 0.53), (0, 0.1, 0)), grey)
+        P('eTail', 'hTail', lambda bm: cyl(bm, 0.02, 0.01, 0.3, 4, (-0.55, 0, 0.72), (0, 0.3, 0)), grey)
+        for name, x, y in (('FL', 0.27, -0.19), ('FR', 0.27, 0.19), ('HL', -0.27, -0.19), ('HR', -0.27, 0.19)):
+            P(f'e{name}', f'h{name}u', lambda bm, x=x, y=y: cyl(bm, 0.12, 0.13, 0.56, 8, (x, y, 0.29)), grey)
+            self.extra_bones.append((f'h{name}u', (x, y, 0.58), (x, y, 0.02), 'hBody'))
+        P('eCloth', 'hBody', lambda bm: box(bm, 0.56, 0.78, 0.3, (-0.04, 0, 1.0), bevel=0.03), cloth)
+        P('eClothTrim', 'hBody', lambda bm: box(bm, 0.58, 0.8, 0.05, (-0.04, 0, 0.86), bevel=0.01), 'teamTrim')
+        P('howdah', 'hBody', lambda bm: box(bm, 0.4, 0.42, 0.2, (-0.14, 0, 1.25), bevel=0.02), 'wood')
+        P('howdahRoof', 'hBody', lambda bm: cyl(bm, 0.28, 0.0, 0.16, 4, (-0.14, 0, 1.47), (0, 0, math.pi / 4)), 'team')
+        self.extra_bones = [
+            ('hBody', (-0.2, 0, 0.9), (0.2, 0, 0.9), None),
+            ('hHead', (0.42, 0, 1.0), (0.65, 0, 0.95), 'hBody'),
+            ('hTrunk1', (0.72, 0, 0.9), (0.76, 0, 0.68), 'hHead'),
+            ('hTrunk2', (0.76, 0, 0.68), (0.8, 0, 0.38), 'hTrunk1'),
+            ('hTail', (-0.52, 0, 0.88), (-0.58, 0, 0.58), 'hBody'),
+        ] + self.extra_bones
+        self.seat('hBody', z=0.92, x=0.3)
+        self.mount = 'elephant'
+
+    def cannon(self):
+        """A bronze field gun on a wooden carriage (its crew are separate figures)."""
+        P, cyl, box = self.part, self.cyl, self.box
+        P('barrelG', 'gun', lambda bm: cyl(bm, 0.07, 0.09, 0.85, 8, (0.15, 0, 0.32), (0, math.pi / 2 - 0.08, 0)), 'bronze')
+        P('muzzle', 'gun', lambda bm: cyl(bm, 0.085, 0.085, 0.04, 8, (0.56, 0, 0.35), (0, math.pi / 2 - 0.08, 0)), 'bronzeDark')
+        P('cascabel', 'gun', lambda bm: self.ico(bm, 0.05, 1, (-0.28, 0, 0.29)), 'bronze')
+        P('trail', 'carriage', lambda bm: box(bm, 0.75, 0.14, 0.1, (-0.12, 0, 0.18), (0, 0.22, 0), bevel=0.01), 'wood')
+        for sy in (-0.19, 0.19):
+            P(f'gwheel{sy}', 'carriage', lambda bm, sy=sy: cyl(bm, 0.2, 0.2, 0.05, 10, (0.06, sy, 0.2), (math.pi / 2, 0, 0)), 'wood')
+            P(f'grim{sy}', 'carriage', lambda bm, sy=sy: cyl(bm, 0.205, 0.205, 0.02, 10, (0.06, sy * 1.06, 0.2), (math.pi / 2, 0, 0)), 'iron')
+        self.extra_bones += [('carriage', (-0.3, 0, 0.2), (0.3, 0, 0.2), None), ('gun', (-0.2, 0, 0.32), (0.4, 0, 0.32), 'carriage')]
+        self.mount = 'gun'
+
+    def seat(self, on='hBody', z=0.29, x=-0.03):
+        """Everything built after this sits on a mount (the rider's hips ride on `on`)."""
+        self.off = Vector((x, 0, z))
+        self.rider_off = Vector((x, 0, z))
+        self.hips_parent = on
 
     # ---------- body ----------
     def body(self, tunic='team', armour='linen', legs='greaves', kilt='team', skin='skin', trim='teamTrim', sleeves=False):
@@ -272,6 +399,9 @@ class Soldier:
             P('helmet', 'head', lambda bm: sph(bm, 0.066, 8, 5, (-0.005, 0, NECK + 0.06), (1.05, 1, 1)), 'feather')
             P('beak', 'head', lambda bm: cyl(bm, 0.03, 0.0, 0.07, 5, (0.07, 0, NECK + 0.09), (0, math.pi / 2 + 0.3, 0)), 'gold')
             P('crestF', 'head', lambda bm: box(bm, 0.07, 0.012, 0.05, (-0.04, 0, NECK + 0.12), (0, -0.5, 0)), crest)
+        elif kind == 'turban':
+            P('turban', 'head', lambda bm: sph(bm, 0.066, 8, 4, (0, 0, NECK + 0.065), (1, 1, 0.85)), 'white')
+            P('spike', 'head', lambda bm: (sph(bm, 0.05, 8, 3, (0, 0, NECK + 0.095)), cyl(bm, 0.012, 0.0, 0.07, 5, (0, 0, NECK + 0.16))), 'steel')
         elif kind == 'boeotian':
             P('helmet', 'head', lambda bm: (sph(bm, 0.058, 8, 4, (0, 0, NECK + 0.06)), cyl(bm, 0.09, 0.09, 0.012, 10, (0, 0, NECK + 0.045))), 'bronze')
 
@@ -465,13 +595,20 @@ class Soldier:
         eb = arm_data.edit_bones
         B = {}
 
-        def bone(name, head, tail, parent=None):
+        R = self.rider_off
+
+        def bone(name, head, tail, parent=None, raw=False):
             b = eb.new(name)
-            b.head, b.tail = head, tail
+            h, t = Vector(head), Vector(tail)
+            if not raw:
+                h, t = h + R, t + R
+            b.head, b.tail = h, t
             if parent:
                 b.parent = B[parent]
             B[name] = b
-        bone('hips', (0, 0, HIP), (0, 0, HIP + 0.05))
+        for (n, h, t, par) in self.extra_bones:
+            bone(n, h, t, par, raw=True)
+        bone('hips', (0, 0, HIP), (0, 0, HIP + 0.05), self.hips_parent)
         bone('spine', (0, 0, HIP + 0.04), (0, 0, CHEST), 'hips')
         bone('head', (0, 0, NECK - 0.02), (0, 0, NECK + 0.1), 'spine')
         for side, sy in (('l', -0.105), ('r', 0.105)):
@@ -510,6 +647,8 @@ class Soldier:
             pb[name].location = v
 
         poses = POSES[weapon](rotw, loc)
+        if self.mount:
+            poses = mounted(poses, rotw, loc, pb, self.mount)
         clips = []
         for cname, frames, fn in poses:
             act = bpy.data.actions.new(cname)
@@ -781,4 +920,91 @@ def poses_twohand(rotw, loc):
     return [('idle', 8, lambda t: (ready(), _idle(rotw, loc, t))), ('walk', 16, lambda t: (ready(), _walk(rotw, loc, t))), ('melee', 12, melee)]
 
 
-POSES = {'spear': poses_spear, 'pike': poses_pike, 'sword': poses_sword, 'bow': poses_bow, 'javelin': poses_javelin, 'gun': poses_gun, 'twohand': poses_twohand}
+def _gait_horse(rotw, loc, clip, t, prefix='h', phase0=0.0):
+    a = (t + phase0) * 2 * math.pi
+    b = prefix
+    if clip in ('walk', 'shoot'):
+        amp = 0.6 if clip == 'walk' else 0.35
+        for name, off in (('FL', 0.0), ('FR', 0.12), ('HL', 0.5), ('HR', 0.62)):
+            ph = a + off * 2 * math.pi
+            rotw(f'{b}{name}u', 'Y', -amp * math.sin(ph) * (1 if name[0] == 'F' else 0.85))
+            rotw(f'{b}{name}l', 'Y', 0.7 * max(0.0, math.sin(ph + 1.2)) * (1 if name[0] == 'F' else -0.8))
+        loc(f'{b}Body', (0, 0, 0.018 * math.sin(2 * a)))
+        rotw(f'{b}Body', 'Y', 0.06 * math.sin(a))
+        rotw(f'{b}Neck', 'Y', -0.12 * math.sin(a + 0.6))
+        rotw(f'{b}Tail', 'Y', -0.4)
+    elif clip == 'melee':
+        # Stamping and turning in the press.
+        k = math.sin(a)
+        rotw(f'{b}FLu', 'Y', -0.35 * max(0.0, k))
+        rotw(f'{b}FLl', 'Y', 0.5 * max(0.0, k))
+        rotw(f'{b}Body', 'Y', -0.05 * max(0.0, k))
+        rotw(f'{b}Neck', 'Y', 0.15 * k)
+        rotw(f'{b}Tail', 'Z', 0.3 * k)
+    else:
+        rotw(f'{b}Neck', 'Y', 0.18 + 0.12 * math.sin(a))
+        rotw(f'{b}Head', 'Y', 0.1 * math.sin(a + 1))
+        rotw(f'{b}Tail', 'Z', 0.25 * math.sin(a * 2))
+
+
+def _gait_elephant(rotw, loc, clip, t):
+    a = t * 2 * math.pi
+    if clip == 'walk':
+        for name, off in (('FL', 0.0), ('HR', 0.0), ('FR', 0.5), ('HL', 0.5)):
+            ph = a + off * 2 * math.pi
+            rotw(f'h{name}u', 'Y', -0.3 * math.sin(ph))
+        loc('hBody', (0, 0, 0.015 * abs(math.sin(a))))
+        rotw('hTrunk1', 'Y', 0.2 * math.sin(a))
+    elif clip == 'melee':
+        k = max(0.0, math.sin(a))
+        rotw('hBody', 'Y', -0.2 * k)
+        rotw('hTrunk1', 'Y', -0.9 * k)
+        rotw('hTrunk2', 'Y', -0.6 * k)
+        rotw('hFLu', 'Y', -0.5 * k)
+        rotw('hFRu', 'Y', -0.5 * k)
+    else:
+        rotw('hTrunk1', 'Y', 0.15 * math.sin(a))
+        rotw('hTrunk2', 'Y', 0.2 * math.sin(a + 1))
+        rotw('hTail', 'Z', 0.3 * math.sin(a))
+
+
+def mounted(poses, rotw, loc, pb, kind):
+    """Wraps a foot soldier's clips for a rider: legs astride, the mount's gait underneath."""
+    out = []
+    for cname, frames, fn in poses:
+        def wrapped(t, fn=fn, cname=cname):
+            fn(t)
+            for n in ('leg_l', 'leg_r', 'shin_l', 'shin_r', 'hips'):
+                pb[n].rotation_quaternion = (1, 0, 0, 0)
+                pb[n].location = (0, 0, 0)
+            if kind in ('horse', 'elephant'):
+                rotw('leg_l', 'Y', -1.15)
+                rotw('leg_r', 'Y', -1.15)
+                rotw('leg_l', 'X', -0.4)
+                rotw('leg_r', 'X', 0.4)
+                rotw('shin_l', 'Y', 1.35)
+                rotw('shin_r', 'Y', 1.35)
+            if kind == 'horse':
+                _gait_horse(rotw, loc, cname, t)
+            elif kind == 'chariot':
+                g = 'walk' if cname in ('walk',) else cname
+                _gait_horse(rotw, loc, g, t, 'h1')
+                _gait_horse(rotw, loc, g, t, 'h2', 0.1)
+                if cname == 'walk':
+                    rotw('wheel', 'Y', t * 2 * math.pi)
+            elif kind == 'elephant':
+                _gait_elephant(rotw, loc, cname, t)
+        out.append((cname, frames, wrapped))
+    return out
+
+
+def poses_gun_crewless(rotw, loc):
+    # A field gun: still, except the recoil of the shot.
+    def shoot(t):
+        k = max(0.0, 1 - t * 2.5) if t > 0.1 else 0.0
+        loc('gun', (-0.08 * k, 0, 0))
+        rotw('gun', 'Y', -0.08 * k)
+    return [('idle', 4, lambda t: None), ('walk', 4, lambda t: None), ('melee', 4, lambda t: None), ('shoot', 16, shoot)]
+
+
+POSES = {'cannon': poses_gun_crewless, 'spear': poses_spear, 'pike': poses_pike, 'sword': poses_sword, 'bow': poses_bow, 'javelin': poses_javelin, 'gun': poses_gun, 'twohand': poses_twohand}

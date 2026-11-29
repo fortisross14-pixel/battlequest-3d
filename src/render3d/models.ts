@@ -234,7 +234,7 @@ export interface FigurePlan {
   spacing: number;
   rankSpacing: number;
   /** Extra figures that don't die with strength (cannon crews, the general's banner). */
-  extras?: { kind: FigureKind; count: number }[];
+  extras?: { kind: FigureKind; count: number; /** Baked model that draws it (the kind still places it). */ model?: string }[];
   /** Loose order: bigger random offsets. */
   loose: number;
   /** Horses: the gait and fall animations (defaults by kind). */
@@ -247,7 +247,42 @@ export interface FigurePlan {
  * Troops drawn by a baked Blender model (Wave B test unit), when it has loaded; `emblem`
  * fixes the shield design (0 lambda, 1 octopus, 2 owl, 3 star), otherwise each man has his own.
  */
-export const VAT_BY_UNIT: Record<string, { model: string; emblems?: number[] }> = {
+export const VAT_BY_UNIT: Record<string, { model: string; emblems?: number[]; mounted?: boolean }> = {
+  // Horses, chariots, elephants and guns (Session 3). Riders' emblem slot also picks the
+  // horse coat (0 bay, 1 chestnut, 2 grey, 3 black).
+  bronzeAgeChariots: { model: 'chariotArcher', mounted: true },
+  chariots: { model: 'chariotArcher', mounted: true },
+  scythedChariots: { model: 'scythedChariot', mounted: true },
+  antiquityLightCavalry: { model: 'lightHorseJav', mounted: true },
+  lightCavalry: { model: 'lightHorseJav', mounted: true },
+  classicalLightCavalry: { model: 'numidian', mounted: true },
+  carthaginianCavalry: { model: 'iberianHorse', mounted: true },
+  companionCavalry: { model: 'companion', mounted: true },
+  heavyCavalry: { model: 'companion', mounted: true },
+  parthianHorseArchers: { model: 'horseArcherCap', mounted: true },
+  turkicHorseArchers: { model: 'horseArcherFur', mounted: true, emblems: [0, 1, 2] },
+  mongolHorseArchers: { model: 'horseArcherFur', mounted: true },
+  cataphracts: { model: 'cataphract', mounted: true },
+  indianElephants: { model: 'warElephant', mounted: true },
+  classicalElephants: { model: 'warElephant', mounted: true },
+  hindustaniElephants: { model: 'warElephant', mounted: true },
+  warElephants: { model: 'warElephant', mounted: true },
+  earlyMedievalLightCavalry: { model: 'earlyHorse', mounted: true },
+  normanKnights: { model: 'norman', mounted: true },
+  seljukHeavyCavalry: { model: 'turbanHeavy', mounted: true },
+  mamlukCavalry: { model: 'turbanHeavy', mounted: true, emblems: [0, 2] },
+  crusaderKnights: { model: 'crusader', mounted: true },
+  teutonicKnights: { model: 'crusader', mounted: true, emblems: [2, 3] },
+  medievalLightCavalry: { model: 'hobelar', mounted: true },
+  feudalKnights: { model: 'knight', mounted: true },
+  explorationLightCavalry: { model: 'lightLancer', mounted: true },
+  explorationMenAtArms: { model: 'gendarme', mounted: true },
+  gendarmes: { model: 'gendarme', mounted: true },
+  sipahis: { model: 'sipahi', mounted: true },
+  explorationFieldGuns: { model: 'fieldGun' },
+  fieldArtillery: { model: 'fieldGun' },
+  generalGuard: { model: 'guardRider', mounted: true },
+
   // Age 0 (emblem row 0: 2 cowhide, 3 plain)
   bronzeAgeSpearmen: { model: 'egyptSpear', emblems: [2, 2, 3] },
   bronzeAgeArchers: { model: 'egyptArcher' },
@@ -301,7 +336,11 @@ export function figurePlan(t: UnitType): FigurePlan {
   if (vat && vatModel(vat.model)) {
     const b = basePlan(t);
     const v = VARIANT_BY_UNIT[t.id];
-    const plan: FigurePlan = { ...b, ...(v?.plan ?? {}), kind: `vat_${vat.model}`, mounted: false, vatEmblems: vat.emblems };
+    const plan: FigurePlan = { ...b, ...(v?.plan ?? {}), kind: `vat_${vat.model}`, mounted: vat.mounted ?? false, vatEmblems: vat.emblems };
+    plan.extras = plan.extras?.map((e) => {
+      const model = VAT_EXTRA[e.kind];
+      return model && vatModel(model) ? { ...e, model } : e;
+    });
     if (v?.legendary) plan.extras = [...(plan.extras ?? []), { kind: 'pennon', count: 1 }];
     return plan;
   }
@@ -313,6 +352,9 @@ export function figurePlan(t: UnitType): FigurePlan {
   if (v.legendary) plan.extras = [...(plan.extras ?? []), { kind: 'pennon', count: 1 }];
   return plan;
 }
+
+/** Extras drawn by a baked model: the gun crews and the general himself. */
+const VAT_EXTRA: Partial<Record<FigureKind, string>> = { crew: 'gunner', general: 'generalRider' };
 
 const MOUNTED_BASE = new Set<FigureKind>(['cavalry', 'lightCavalry', 'chariot', 'elephant']);
 

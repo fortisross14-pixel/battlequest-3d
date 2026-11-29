@@ -1,0 +1,39 @@
+{
+ "name": "chariotArcher",
+ "vertices": 1162,
+ "indices": 5904,
+ "frames": 52,
+ "clips": [
+  {
+   "name": "idle",
+   "start": 0,
+   "frames": 8
+  },
+  {
+   "name": "walk",
+   "start": 8,
+   "frames": 16
+  },
+  {
+   "name": "melee",
+   "start": 24,
+   "frames": 12
+  },
+  {
+   "name": "shoot",
+   "start": 36,
+   "frames": 16
+  }
+ ],
+ "min": [
+  -0.3514862656593323,
+  -0.04270744323730469,
+  -0.2800000011920929
+ ],
+ "max": [
+  1.0256664752960205,
+  0.9077498316764832,
+  0.2800000011920929
+ ],
+ "triangles": 1968
+}

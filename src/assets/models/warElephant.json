@@ -1,0 +1,39 @@
+{
+ "name": "warElephant",
+ "vertices": 634,
+ "indices": 3312,
+ "frames": 48,
+ "clips": [
+  {
+   "name": "idle",
+   "start": 0,
+   "frames": 8
+  },
+  {
+   "name": "walk",
+   "start": 8,
+   "frames": 16
+  },
+  {
+   "name": "melee",
+   "start": 24,
+   "frames": 12
+  },
+  {
+   "name": "shoot",
+   "start": 36,
+   "frames": 12
+  }
+ ],
+ "min": [
+  -0.6134347915649414,
+  -0.010006412863731384,
+  -0.4000000059604645
+ ],
+ "max": [
+  1.220479965209961,
+  1.7721128463745117,
+  0.4000000059604645
+ ],
+ "triangles": 1104
+}
