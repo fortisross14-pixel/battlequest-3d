@@ -1,0 +1,39 @@
+{
+ "name": "crossbowman",
+ "vertices": 374,
+ "indices": 1956,
+ "frames": 52,
+ "clips": [
+  {
+   "name": "idle",
+   "start": 0,
+   "frames": 8
+  },
+  {
+   "name": "walk",
+   "start": 8,
+   "frames": 16
+  },
+  {
+   "name": "melee",
+   "start": 24,
+   "frames": 12
+  },
+  {
+   "name": "shoot",
+   "start": 36,
+   "frames": 16
+  }
+ ],
+ "min": [
+  -0.12400379031896591,
+  -0.0037174969911575317,
+  -0.21314847469329834
+ ],
+ "max": [
+  0.33480286598205566,
+  0.5721999406814575,
+  0.15431779623031616
+ ],
+ "triangles": 652
+}

@@ -1,0 +1,39 @@
+{
+ "name": "arquebusier",
+ "vertices": 408,
+ "indices": 2124,
+ "frames": 52,
+ "clips": [
+  {
+   "name": "idle",
+   "start": 0,
+   "frames": 8
+  },
+  {
+   "name": "walk",
+   "start": 8,
+   "frames": 16
+  },
+  {
+   "name": "melee",
+   "start": 24,
+   "frames": 12
+  },
+  {
+   "name": "shoot",
+   "start": 36,
+   "frames": 16
+  }
+ ],
+ "min": [
+  -0.12400379031896591,
+  -0.0037174969911575317,
+  -0.13880139589309692
+ ],
+ "max": [
+  0.5169309377670288,
+  0.6214336156845093,
+  0.15431779623031616
+ ],
+ "triangles": 708
+}

@@ -1,0 +1,39 @@
+{
+ "name": "janissary",
+ "vertices": 350,
+ "indices": 1788,
+ "frames": 52,
+ "clips": [
+  {
+   "name": "idle",
+   "start": 0,
+   "frames": 8
+  },
+  {
+   "name": "walk",
+   "start": 8,
+   "frames": 16
+  },
+  {
+   "name": "melee",
+   "start": 24,
+   "frames": 12
+  },
+  {
+   "name": "shoot",
+   "start": 36,
+   "frames": 16
+  }
+ ],
+ "min": [
+  -0.14788255095481873,
+  -0.0037174969911575317,
+  -0.14191430807113647
+ ],
+ "max": [
+  0.5949301719665527,
+  0.6669397950172424,
+  0.15431779623031616
+ ],
+ "triangles": 596
+}

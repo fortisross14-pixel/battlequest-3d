@@ -121,24 +121,44 @@ class Soldier:
     def body(self, tunic='team', armour='linen', legs='greaves', kilt='team', skin='skin', trim='teamTrim', sleeves=False):
         P, cyl, box, ico = self.part, self.cyl, self.box, self.ico
         for side, sy in (('l', -0.045), ('r', 0.045)):
-            P(f'thigh_{side}', f'leg_{side}', lambda bm, sy=sy: cyl(bm, 0.03, 0.026, 0.12, 6, (0, sy, HIP - 0.07)), 'cloth' if legs == 'trousers' else skin)
-            shin = {'greaves': 'bronze', 'bare': skin, 'trousers': 'cloth', 'wraps': 'linen'}[legs]
+            thigh = {'trousers': 'cloth', 'hose': 'teamTrim' if side == 'l' else 'team', 'plate': 'steel', 'mail': 'iron'}.get(legs, skin)
+            P(f'thigh_{side}', f'leg_{side}', lambda bm, sy=sy: cyl(bm, 0.03, 0.026, 0.12, 6, (0, sy, HIP - 0.07)), thigh)
+            shin = {'greaves': 'bronze', 'bare': skin, 'trousers': 'cloth', 'wraps': 'linen', 'hose': 'team', 'plate': 'steel', 'mail': 'iron'}[legs]
             P(f'shin_{side}', f'shin_{side}', lambda bm, sy=sy: cyl(bm, 0.028, 0.023, 0.115, 6, (0.003, sy, 0.085)), shin)
             P(f'foot_{side}', f'shin_{side}', lambda bm, sy=sy: box(bm, 0.07, 0.038, 0.024, (0.016, sy, 0.012), bevel=0.006), 'sandal')
         if kilt:
             P('kilt', 'hips', lambda bm: cyl(bm, 0.085, 0.07, 0.075, 8, (0, 0, HIP + 0.005)), kilt)
             P('kiltTrim', 'hips', lambda bm: cyl(bm, 0.087, 0.087, 0.012, 8, (0, 0, HIP - 0.03)), trim)
-        torso = {'linen': 'linen', 'bronze': 'bronze', 'lorica': 'iron', 'tunic': tunic, 'leather': 'leather', 'bare': skin}[armour]
+        torso = {'linen': 'linen', 'bronze': 'bronze', 'lorica': 'iron', 'tunic': tunic, 'leather': 'leather', 'bare': skin,
+                 'mail': 'iron', 'plate': 'steel', 'jack': 'linen', 'lacquer': 'hair', 'cotton': 'white', 'puffed': tunic, 'surcoat': tunic}[armour]
         P('torso', 'spine', lambda bm: cyl(bm, 0.072, 0.088, 0.13, 8, (0, 0, CHEST - 0.07), scale=(0.85, 1, 1)), torso)
         if armour == 'lorica':
             # Segmented bands over a team tunic.
             for k in range(3):
                 P(f'band{k}', 'spine', lambda bm, k=k: cyl(bm, 0.082, 0.082, 0.012, 8, (0, 0, CHEST - 0.11 + k * 0.04), scale=(0.86, 1, 1)), 'steel')
+        if armour in ('mail', 'plate', 'jack', 'surcoat'):
+            # A surcoat or tabard in team colours over the armour (or a padded coat's quilting).
+            col = 'team' if armour != 'jack' else 'clothDark'
+            if armour == 'surcoat':
+                col = 'white' if tunic == 'white' else 'team'
+            P('tabard', 'spine', lambda bm: box(bm, 0.02, 0.12, 0.15, (0.07, 0, CHEST - 0.07), bevel=0.004), col)
+            P('tabardSkirt', 'hips', lambda bm: cyl(bm, 0.088, 0.078, 0.09, 8, (0, 0, HIP - 0.0)), 'iron' if armour == 'mail' else 'steel' if armour == 'plate' else col)
+        if armour == 'lacquer':
+            # Samurai do: lacing in the team colour, kusazuri plates below.
+            for k in range(3):
+                P(f'lace{k}', 'spine', lambda bm, k=k: cyl(bm, 0.082, 0.082, 0.014, 8, (0, 0, CHEST - 0.11 + k * 0.04), scale=(0.86, 1, 1)), 'team')
+            P('kusazuri', 'hips', lambda bm: cyl(bm, 0.095, 0.08, 0.085, 8, (0, 0, HIP - 0.005)), 'hair')
+            P('sode_l', 'arm_l', lambda bm: box(bm, 0.05, 0.03, 0.07, (0, -0.125, CHEST - 0.03), bevel=0.004), 'team')
+            P('sode_r', 'arm_r', lambda bm: box(bm, 0.05, 0.03, 0.07, (0, 0.125, CHEST - 0.03), bevel=0.004), 'team')
+        if armour == 'puffed':
+            # Landsknecht slashed and puffed sleeves in two colours.
+            for side, sy in (('l', -0.105), ('r', 0.105)):
+                P(f'puff_{side}', f'arm_{side}', lambda bm, sy=sy: ico(bm, 0.032, 1, (0, sy, CHEST - 0.04), (1, 1, 1.2)), 'teamTrim' if side == 'l' else 'team')
         P('belt', 'spine', lambda bm: cyl(bm, 0.075, 0.075, 0.016, 8, (0, 0, CHEST - 0.13), scale=(0.86, 1, 1)), 'leather' if armour != 'linen' else 'teamDark')
         P('shoulders', 'spine', lambda bm: box(bm, 0.11, 0.2, 0.03, (0, 0, CHEST - 0.005), bevel=0.01), torso if armour not in ('bare',) else skin)
         P('neck', 'head', lambda bm: cyl(bm, 0.025, 0.025, 0.04, 6, (0, 0, NECK - 0.01)), skin)
         P('face', 'head', lambda bm: ico(bm, 0.05, 1, (0.006, 0, NECK + 0.045), (1, 0.92, 1.08)), skin)
-        arm = tunic if sleeves else skin
+        arm = {'mail': 'iron', 'plate': 'steel', 'lacquer': 'hair'}.get(armour, tunic if sleeves else skin)
         for side, sy in (('l', -0.105), ('r', 0.105)):
             P(f'upper_{side}', f'arm_{side}', lambda bm, sy=sy: cyl(bm, 0.022, 0.019, 0.1, 6, (0, sy, CHEST - 0.055)), arm)
             P(f'fore_{side}', f'fore_{side}', lambda bm, sy=sy: cyl(bm, 0.019, 0.017, 0.09, 6, (0.045, sy, CHEST - 0.11), (0, math.pi / 2, 0)), skin)
@@ -202,6 +222,56 @@ class Soldier:
         elif kind == 'headband':
             P('hair', 'head', lambda bm: sph(bm, 0.052, 8, 4, (-0.01, 0, NECK + 0.055), (1, 1, 0.9)), 'hair')
             P('band', 'head', lambda bm: cyl(bm, 0.054, 0.054, 0.012, 8, (0, 0, NECK + 0.06)), crest)
+        elif kind == 'spangenhelm':
+            P('helmet', 'head', lambda bm: (cyl(bm, 0.062, 0.0, 0.1, 8, (0, 0, NECK + 0.1)), cyl(bm, 0.063, 0.063, 0.03, 8, (0, 0, NECK + 0.055)), box(bm, 0.012, 0.01, 0.045, (0.062, 0, NECK + 0.035))), 'iron')
+        elif kind == 'nasal':
+            P('helmet', 'head', lambda bm: (cyl(bm, 0.062, 0.01, 0.1, 8, (0, 0, NECK + 0.095)), box(bm, 0.012, 0.01, 0.05, (0.063, 0, NECK + 0.035))), 'steel')
+            P('coif', 'head', lambda bm: cyl(bm, 0.064, 0.06, 0.07, 8, (-0.005, 0, NECK + 0.02)), 'iron')
+        elif kind == 'kettle':
+            P('helmet', 'head', lambda bm: (sph(bm, 0.058, 8, 4, (0, 0, NECK + 0.065), (1, 1, 0.9)), cyl(bm, 0.11, 0.1, 0.012, 10, (0, 0, NECK + 0.06))), 'steel')
+        elif kind == 'sallet':
+            P('helmet', 'head', lambda bm: (sph(bm, 0.062, 8, 4, (0, 0, NECK + 0.06)), cyl(bm, 0.07, 0.04, 0.05, 8, (-0.05, 0, NECK + 0.035), (0, -1.2, 0))), 'steel')
+        elif kind == 'bascinet':
+            P('helmet', 'head', lambda bm: (sph(bm, 0.064, 8, 5, (0, 0, NECK + 0.055), (1.05, 1, 1.15)), cyl(bm, 0.03, 0.0, 0.07, 6, (0.075, 0, NECK + 0.045), (0, math.pi / 2, 0), (1, 1, 1.4))), 'steel')
+            P('plume', 'head', lambda bm: box(bm, 0.025, 0.02, 0.07, (-0.02, 0, NECK + 0.14), (0, -0.4, 0), bevel=0.005), crest)
+        elif kind == 'hood':
+            P('hood', 'head', lambda bm: (sph(bm, 0.06, 8, 5, (-0.008, 0, NECK + 0.055), (1, 1.05, 1.05)), cyl(bm, 0.03, 0.0, 0.08, 5, (-0.07, 0, NECK + 0.05), (0, 1.9, 0))), crest)
+        elif kind == 'bonnet':
+            P('hair', 'head', lambda bm: sph(bm, 0.052, 8, 4, (-0.01, 0, NECK + 0.055), (1, 1, 0.9)), 'hair')
+            P('bonnet', 'head', lambda bm: cyl(bm, 0.07, 0.06, 0.02, 10, (0, 0, NECK + 0.1), (0, 0.15, 0)), crest)
+        elif kind == 'morion':
+            def h(bm):
+                sph(bm, 0.06, 8, 4, (0, 0, NECK + 0.065))
+                box(bm, 0.18, 0.11, 0.008, (0, 0, NECK + 0.065))
+                box(bm, 0.11, 0.008, 0.035, (0, 0, NECK + 0.12), bevel=0.004)
+            P('helmet', 'head', h, 'steel')
+            if crest:
+                P('plume', 'head', lambda bm: box(bm, 0.04, 0.02, 0.06, (-0.05, 0, NECK + 0.13), (0, 0.6, 0), bevel=0.005), crest)
+        elif kind == 'beret':
+            P('hair', 'head', lambda bm: sph(bm, 0.052, 8, 4, (-0.01, 0, NECK + 0.055), (1, 1, 0.9)), 'hair')
+            P('beret', 'head', lambda bm: cyl(bm, 0.1, 0.085, 0.03, 10, (0, 0, NECK + 0.1), (0, 0.2, 0.15)), crest)
+            P('feather', 'head', lambda bm: box(bm, 0.12, 0.012, 0.03, (-0.02, 0.05, NECK + 0.15), (0.3, -0.7, 0.4)), 'white')
+        elif kind == 'bork':
+            P('hat', 'head', lambda bm: cyl(bm, 0.06, 0.07, 0.13, 8, (-0.01, 0, NECK + 0.13), (0, -0.25, 0)), 'white')
+            P('flap', 'head', lambda bm: box(bm, 0.12, 0.08, 0.012, (-0.09, 0, NECK + 0.11), (0, -0.9, 0)), 'white')
+            P('spoon', 'head', lambda bm: box(bm, 0.008, 0.02, 0.05, (0.055, 0, NECK + 0.11)), 'gold')
+        elif kind == 'kabuto':
+            def h(bm):
+                sph(bm, 0.064, 8, 4, (0, 0, NECK + 0.065))
+                cyl(bm, 0.11, 0.12, 0.03, 10, (-0.012, 0, NECK + 0.045), (0, 0.35, 0))
+            P('helmet', 'head', h, 'hair')
+            P('maedate', 'head', lambda bm: (box(bm, 0.008, 0.1, 0.02, (0.06, 0, NECK + 0.135), (0.0, 0, 0)), box(bm, 0.008, 0.02, 0.06, (0.06, -0.05, NECK + 0.16), (0.5, 0, 0)), box(bm, 0.008, 0.02, 0.06, (0.06, 0.05, NECK + 0.16), (-0.5, 0, 0))), 'gold')
+        elif kind == 'jingasa':
+            P('hat', 'head', lambda bm: cyl(bm, 0.12, 0.0, 0.06, 10, (0, 0, NECK + 0.11)), 'hair')
+        elif kind == 'feathers':
+            P('band', 'head', lambda bm: cyl(bm, 0.058, 0.058, 0.02, 8, (0, 0, NECK + 0.07)), 'gold')
+            for k in range(5):
+                a = -0.8 + k * 0.4
+                P(f'feather{k}', 'head', lambda bm, a=a: cyl(bm, 0.018, 0.004, 0.1, 4, (-0.02, math.sin(a) * 0.05, NECK + 0.13), (a, -0.3, 0)), 'feather2' if k % 2 else crest)
+        elif kind == 'eagle':
+            P('helmet', 'head', lambda bm: sph(bm, 0.066, 8, 5, (-0.005, 0, NECK + 0.06), (1.05, 1, 1)), 'feather')
+            P('beak', 'head', lambda bm: cyl(bm, 0.03, 0.0, 0.07, 5, (0.07, 0, NECK + 0.09), (0, math.pi / 2 + 0.3, 0)), 'gold')
+            P('crestF', 'head', lambda bm: box(bm, 0.07, 0.012, 0.05, (-0.04, 0, NECK + 0.12), (0, -0.5, 0)), crest)
         elif kind == 'boeotian':
             P('helmet', 'head', lambda bm: (sph(bm, 0.058, 8, 4, (0, 0, NECK + 0.06)), cyl(bm, 0.09, 0.09, 0.012, 10, (0, 0, NECK + 0.045))), 'bronze')
 
@@ -225,8 +295,8 @@ class Soldier:
     def shield(self, kind, row=1, rim='bronze', body='bronzeDark', on_back=False):
         P, cyl, box = self.part, self.cyl, self.box
         out = (0, math.pi / 2, 0)  # faces +X
-        # The spara is set up before the archer (it stays put); others are on the arm or back.
-        bone = 'spine' if on_back else 'hips' if kind == 'spara' else 'fore_l'
+        # The spara is set up before the archer (it stays put); a pavise hangs on the back.
+        bone = 'spine' if on_back or kind == 'pavise' else 'hips' if kind == 'spara' else 'fore_l'
         if kind in ('aspis', 'parma', 'round'):
             r = {'aspis': 0.15, 'parma': 0.09, 'round': 0.11}[kind]
             c = Vector((0.13, -0.07, CHEST - 0.1)) if not on_back else Vector((-0.1, 0, CHEST - 0.06))
@@ -241,9 +311,15 @@ class Soldier:
                     k = math.hypot(v.co.y - c.y, v.co.z - c.z) / r
                     v.co.x += 0.01 * (1 - k * k)
             P('shieldFace', bone, face, 'team', decal=(row, c, r, r))
-        elif kind in ('scutum', 'oval', 'tall', 'spara'):
-            w, h, curve = {'scutum': (0.17, 0.3, 0.6), 'oval': (0.15, 0.27, 0.0), 'tall': (0.14, 0.3, 0.0), 'spara': (0.22, 0.38, 0.0)}[kind]
+        elif kind in ('scutum', 'oval', 'tall', 'spara', 'kite', 'heater', 'pavise'):
+            w, h, curve = {'scutum': (0.17, 0.3, 0.6), 'oval': (0.15, 0.27, 0.0), 'tall': (0.14, 0.3, 0.0), 'spara': (0.22, 0.38, 0.0),
+                           'kite': (0.15, 0.32, 0.3), 'heater': (0.14, 0.17, 0.2), 'pavise': (0.2, 0.36, 0.25)}[kind]
+            point = kind in ('kite', 'heater')
             c = Vector((0.13, -0.07, CHEST - 0.12)) if not on_back else Vector((-0.1, 0, CHEST - 0.08))
+            if kind == 'heater':
+                c = Vector((0.13, -0.08, CHEST - 0.08))
+            if kind == 'pavise':
+                c = Vector((-0.11, 0, CHEST - 0.1))
             if kind == 'spara':
                 c = Vector((0.2, -0.02, CHEST - 0.15))
 
@@ -261,6 +337,9 @@ class Soldier:
                         if oval:
                             k = math.sqrt(max(0.0, 1 - (2 * vv) ** 2))
                             yy *= max(0.35, k)
+                        if point and vv < 0.2:
+                            # Kite and heater shields taper to a point at the bottom.
+                            yy *= max(0.05, (vv + 0.5) / 0.7)
                         xx = -curve * (yy ** 2) + depth
                         row_v.append(bm.verts.new((c.x + xx, c.y + yy, c.z + zz)))
                     verts.append(row_v)
@@ -307,7 +386,7 @@ class Soldier:
             self.part('blade', 'fore_r', lambda bm: self.box(bm, ln, 0.008, 0.02, (0.1 + ln / 2, y, z + 0.0), (0, -0.25, 0)), 'steel')
         self.part('hilt', 'fore_r', lambda bm: self.box(bm, 0.012, 0.04, 0.012, (0.105, y, z)), 'gold' if kind == 'gladius' else 'wood')
 
-    def bow(self):
+    def bow(self, long=False):
         # A recurve bow in the left hand, held upright; a quiver on the back.
         c = Vector((0.1, -0.105, CHEST - 0.11))
 
@@ -316,7 +395,7 @@ class Soldier:
             pts = []
             for i in range(n + 1):
                 a = -1 + 2 * i / n
-                pts.append((c.x + 0.03 * (1 - a * a) - 0.01 * a * a * a, c.y, c.z + a * 0.17))
+                pts.append((c.x + 0.03 * (1 - a * a) - 0.01 * a * a * a, c.y, c.z + a * (0.25 if long else 0.17)))
             for i in range(n):
                 p0, p1 = Vector(pts[i]), Vector(pts[i + 1])
                 mid = (p0 + p1) / 2
@@ -324,9 +403,50 @@ class Soldier:
                 rot = (0, math.atan2(d.x, d.z), 0)
                 self.cyl(bm, 0.007, 0.007, d.length, 4, mid, rot)
         self.part('bow', 'fore_l', b, 'wood')
-        self.part('string', 'fore_l', lambda bm: self.cyl(bm, 0.002, 0.002, 0.33, 3, (c.x - 0.005, c.y, c.z)), 'linen')
+        self.part('string', 'fore_l', lambda bm: self.cyl(bm, 0.002, 0.002, 0.49 if long else 0.33, 3, (c.x - 0.005, c.y, c.z)), 'linen')
         self.part('quiver', 'spine', lambda bm: self.cyl(bm, 0.022, 0.025, 0.17, 6, (-0.07, 0.03, CHEST - 0.03), (0.4, 0.15, 0)), 'leather')
         self.part('arrows', 'spine', lambda bm: self.cyl(bm, 0.018, 0.018, 0.04, 6, (-0.075, 0.06, CHEST + 0.06), (0.4, 0.15, 0)), 'feather')
+
+    def axe(self, kind='dane'):
+        # Two-handed: the shaft rises from the right hand; the head at the top.
+        y, z = 0.105, CHEST - 0.11
+        ln = 0.55 if kind == 'dane' else 0.6
+        self.part('haft', 'fore_r', lambda bm: self.cyl(bm, 0.008, 0.008, ln, 5, (0.095, y, z + ln / 2 - 0.12)), 'wood')
+        top = z + ln - 0.12
+        if kind == 'dane':
+            self.part('axeHead', 'fore_r', lambda bm: self.box(bm, 0.07, 0.008, 0.06, (0.125, y, top - 0.03), bevel=0.003), 'steel')
+        elif kind == 'poleaxe':
+            self.part('axeHead', 'fore_r', lambda bm: (self.box(bm, 0.05, 0.008, 0.04, (0.12, y, top - 0.03)), self.box(bm, 0.03, 0.012, 0.03, (0.075, y, top - 0.03)), self.cyl(bm, 0.008, 0.0, 0.05, 4, (0.095, y, top + 0.02))), 'steel')
+        elif kind == 'halberd':
+            self.part('axeHead', 'fore_r', lambda bm: (self.box(bm, 0.06, 0.008, 0.07, (0.125, y, top - 0.04)), self.cyl(bm, 0.008, 0.0, 0.08, 4, (0.095, y, top + 0.03))), 'steel')
+
+    def macuahuitl(self):
+        y, z = 0.105, CHEST - 0.11
+        self.part('club', 'fore_r', lambda bm: self.box(bm, 0.2, 0.01, 0.035, (0.19, y, z), (0, -0.25, 0)), 'wood')
+        self.part('obsidian', 'fore_r', lambda bm: self.box(bm, 0.18, 0.012, 0.05, (0.2, y, z), (0, -0.25, 0)), 'hair')
+
+    def katana(self):
+        y, z = 0.105, CHEST - 0.11
+        self.part('blade', 'fore_r', lambda bm: self.box(bm, 0.22, 0.006, 0.014, (0.2, y, z + 0.02), (0, -0.35, 0)), 'steel')
+        self.part('tsuka', 'fore_r', lambda bm: self.box(bm, 0.06, 0.012, 0.012, (0.085, y, z)), 'team')
+
+    def crossbow(self):
+        # The stock along the forearm, the bow across it, a quiver of bolts at the hip.
+        y, z = 0.105, CHEST - 0.11
+        self.part('stock', 'fore_r', lambda bm: self.box(bm, 0.18, 0.016, 0.018, (0.13, y, z)), 'wood')
+        self.part('prod', 'fore_r', lambda bm: self.box(bm, 0.012, 0.18, 0.012, (0.21, y, z + 0.01)), 'steel')
+        self.part('boltcase', 'hips', lambda bm: self.box(bm, 0.03, 0.03, 0.08, (0.0, 0.085, HIP - 0.0), bevel=0.004), 'leather')
+
+    def arquebus(self, long=False):
+        y, z = 0.105, CHEST - 0.11
+        ln = 0.42 if long else 0.34
+        self.part('barrel', 'fore_r', lambda bm: self.cyl(bm, 0.008, 0.008, ln, 5, (0.07 + ln / 2, y, z + 0.01), (0, math.pi / 2, 0)), 'iron')
+        self.part('stockA', 'fore_r', lambda bm: self.box(bm, 0.16, 0.018, 0.026, (0.06, y, z - 0.005), (0, 0.1, 0)), 'wood')
+        self.part('bandolier', 'spine', lambda bm: self.box(bm, 0.02, 0.025, 0.17, (0.072, 0, CHEST - 0.06), (0.6, 0, 0)), 'leather')
+
+    def sashimono(self):
+        self.part('saoPole', 'spine', lambda bm: self.cyl(bm, 0.005, 0.005, 0.32, 4, (-0.075, 0, CHEST + 0.12)), 'wood')
+        self.part('sashimono', 'spine', lambda bm: self.box(bm, 0.006, 0.09, 0.15, (-0.075, 0.048, CHEST + 0.17)), 'team')
 
     def javelins(self, n=2):
         y, z = 0.105, CHEST - 0.11
@@ -607,4 +727,58 @@ def poses_javelin(rotw, loc):
     return [('idle', 8, lambda t: (ready(), _idle(rotw, loc, t))), ('walk', 16, lambda t: (ready(), _walk(rotw, loc, t))), ('melee', 12, melee), ('shoot', 12, throw)]
 
 
-POSES = {'spear': poses_spear, 'pike': poses_pike, 'sword': poses_sword, 'bow': poses_bow, 'javelin': poses_javelin}
+def poses_gun(rotw, loc):
+    # Crossbows and arquebuses: carried at the hip; raised to the shoulder to aim and shoot.
+    def ready():
+        rotw('arm_r', 'Y', -0.15)
+        rotw('fore_r', 'Y', 0.1)
+        rotw('arm_l', 'Y', -0.5)
+        rotw('fore_l', 'Y', -0.1)
+
+    def shoot(t):
+        # Raise, aim, the kick of the shot, lower (and reload).
+        k = min(1.0, math.sin(t * math.pi) * 1.6)
+        kick = 0.15 if 0.45 < t < 0.55 else 0.0
+        rotw('arm_r', 'Y', -0.15 - 0.95 * k + kick)
+        rotw('fore_r', 'Y', 0.1 + 0.85 * k - kick)
+        rotw('arm_r', 'X', 0.35 * k)
+        rotw('arm_l', 'Y', -0.5 - 0.6 * k)
+        rotw('spine', 'Z', -0.25 * k)
+        rotw('spine', 'Y', -0.05 * k + kick * 0.3)
+        _stance(rotw)
+
+    def melee(t):
+        ready()
+        a = t * 2 * math.pi
+        b = max(0.0, math.sin(a))
+        rotw('arm_r', 'Y', -0.6 * b)
+        rotw('fore_r', 'Y', 0.5 * b)
+        rotw('spine', 'Y', 0.1 + 0.15 * b)
+        _stance(rotw)
+    return [('idle', 8, lambda t: (ready(), _idle(rotw, loc, t))), ('walk', 16, lambda t: (ready(), _walk(rotw, loc, t))), ('melee', 12, melee), ('shoot', 16, shoot)]
+
+
+def poses_twohand(rotw, loc):
+    # Dane axes, poleaxes, halberds, katanas and clubs: two hands, overhead strike.
+    def ready():
+        rotw('arm_r', 'Y', -0.35)
+        rotw('fore_r', 'Y', -0.35)
+        rotw('arm_l', 'Y', -0.55)
+        rotw('fore_l', 'Y', -0.2)
+        rotw('arm_l', 'X', -0.25)
+
+    def melee(t):
+        a = t * 2 * math.pi
+        k = math.sin(a)
+        up = max(0.0, -k)
+        down = max(0.0, k)
+        rotw('arm_r', 'Y', -0.35 - 1.6 * up + 0.4 * down)
+        rotw('fore_r', 'Y', -0.35 - 0.6 * up + 0.9 * down)
+        rotw('arm_l', 'Y', -0.55 - 1.4 * up + 0.3 * down)
+        rotw('arm_l', 'X', -0.25)
+        rotw('spine', 'Y', -0.1 * up + 0.3 * down)
+        _stance(rotw)
+    return [('idle', 8, lambda t: (ready(), _idle(rotw, loc, t))), ('walk', 16, lambda t: (ready(), _walk(rotw, loc, t))), ('melee', 12, melee)]
+
+
+POSES = {'spear': poses_spear, 'pike': poses_pike, 'sword': poses_sword, 'bow': poses_bow, 'javelin': poses_javelin, 'gun': poses_gun, 'twohand': poses_twohand}

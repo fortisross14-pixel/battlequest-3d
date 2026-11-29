@@ -137,7 +137,183 @@ def sacredBand(s):
     return 'spear'
 
 
-MODELS = {f.__name__: f for f in [hoplite, sarissa, egyptSpear, egyptArcher, greekArcher, peltast, sparabara, italicSpear, velite, legionary, legioX, auxArcher, sacredBand]}
+# ---------- Session 2: foot troops of Ages 3–5 (emblem row 2: cross, saltire, chevron, roundel) ----------
+
+def earlySpear(s):
+    s.body(tunic='team', armour='tunic', legs='wraps', kilt='team', sleeves=True)
+    s.beard()
+    s.helmet('spangenhelm')
+    s.shield('round', row=2, rim='iron', body='wood')
+    s.spear(1.0)
+    return 'spear'
+
+
+def earlyArcher(s):
+    s.body(tunic='team', armour='tunic', legs='wraps', kilt='team', sleeves=True)
+    s.beard()
+    s.helmet('hood', crest='clothDark')
+    s.bow()
+    return 'bow'
+
+
+def earlySkirm(s):
+    s.body(tunic='team', armour='tunic', legs='wraps', kilt='team')
+    s.beard()
+    s.helmet('headband', crest='teamDark')
+    s.shield('parma', row=2, rim='wood', body='wood')
+    s.javelins(2)
+    return 'javelin'
+
+
+def frankish(s):
+    s.body(tunic='team', armour='mail', legs='mail', kilt=None)
+    s.beard()
+    s.helmet('nasal')
+    s.shield('kite', row=2, rim='iron')
+    s.sword('gladius')
+    return 'sword'
+
+
+def byzantine(s):
+    # Skoutatoi: lamellar over a padded coat, a large oval shield, a spear.
+    s.body(tunic='team', armour='lorica', legs='trousers', kilt='team', sleeves=True)
+    s.beard()
+    s.helmet('spangenhelm')
+    s.shield('oval', row=2, rim='bronze')
+    s.spear(1.0)
+    return 'spear'
+
+
+def varangian(s):
+    # The Emperor's axemen: mail, a round shield on the back, the long Dane axe.
+    s.body(tunic='team', armour='mail', legs='trousers', kilt=None)
+    s.beard('hair')
+    s.helmet('nasal')
+    s.shield('round', row=2, rim='iron', on_back=True)
+    s.axe('dane')
+    return 'twohand'
+
+
+def medSpear(s):
+    s.body(tunic='team', armour='jack', legs='hose', kilt=None)
+    s.helmet('kettle')
+    s.shield('heater', row=2, rim='iron')
+    s.spear(1.0)
+    return 'spear'
+
+
+def longbow(s):
+    s.body(tunic='team', armour='jack', legs='hose', kilt=None, sleeves=True)
+    s.helmet('sallet')
+    s.bow(long=True)
+    return 'bow'
+
+
+def longbowElite(s):
+    # Royal livery: white with the team colour; the Legendary archers.
+    s.body(tunic='white', armour='surcoat', legs='hose', kilt=None, sleeves=True)
+    s.helmet('sallet')
+    s.bow(long=True)
+    return 'bow'
+
+
+def crossbowman(s):
+    s.body(tunic='team', armour='jack', legs='hose', kilt=None, sleeves=True)
+    s.helmet('kettle')
+    s.crossbow()
+    return 'gun'
+
+
+def genoese(s):
+    s.body(tunic='team', armour='surcoat', legs='hose', kilt=None, sleeves=True)
+    s.helmet('kettle')
+    s.shield('pavise', row=2)
+    s.crossbow()
+    return 'gun'
+
+
+def schiltron(s):
+    s.body(tunic='team', armour='jack', legs='bare', kilt='team')
+    s.beard()
+    s.helmet('bonnet', crest='teamDark')
+    s.spear(1.9)
+    return 'pike'
+
+
+def menAtArms(s):
+    # Dismounted men-at-arms in full plate, visored bascinets and poleaxes.
+    s.body(tunic='team', armour='plate', legs='plate', kilt=None)
+    s.helmet('bascinet', crest='team')
+    s.axe('poleaxe')
+    return 'twohand'
+
+
+def pikeman(s):
+    s.body(tunic='team', armour='bronze', legs='hose', kilt=None, sleeves=True)
+    s.beard()
+    s.helmet('morion', crest=None)
+    s.spear(2.0)
+    return 'pike'
+
+
+def halberdier(s):
+    s.body(tunic='team', armour='plate', legs='hose', kilt=None, sleeves=True)
+    s.helmet('morion', crest='team')
+    s.axe('halberd')
+    return 'twohand'
+
+
+def landsknecht(s):
+    s.body(tunic='team', armour='puffed', legs='hose', kilt=None, sleeves=True)
+    s.beard()
+    s.helmet('beret', crest='teamDark')
+    s.spear(2.0)
+    return 'pike'
+
+
+def arquebusier(s):
+    s.body(tunic='team', armour='jack', legs='hose', kilt=None, sleeves=True)
+    s.beard()
+    s.helmet('morion', crest='team')
+    s.arquebus()
+    return 'gun'
+
+
+def janissary(s):
+    s.body(tunic='team', armour='tunic', legs='trousers', kilt='team', sleeves=True, trim='gold')
+    s.beard()
+    s.helmet('bork')
+    s.arquebus(long=True)
+    return 'gun'
+
+
+def samurai(s):
+    s.body(tunic='team', armour='lacquer', legs='hose', kilt=None)
+    s.helmet('kabuto')
+    s.sashimono()
+    s.katana()
+    return 'twohand'
+
+
+def mexica(s):
+    s.body(tunic='white', armour='cotton', legs='bare', kilt='white', trim='team')
+    s.helmet('feathers', crest='team')
+    s.shield('round', row=0, rim='feather')
+    s.macuahuitl()
+    return 'sword'
+
+
+def eagleJaguar(s):
+    s.body(tunic='team', armour='cotton', legs='bare', kilt='team')
+    s.helmet('eagle', crest='team')
+    s.shield('round', row=0, rim='gold')
+    s.macuahuitl()
+    return 'sword'
+
+
+MODELS = {f.__name__: f for f in [hoplite, sarissa, egyptSpear, egyptArcher, greekArcher, peltast, sparabara, italicSpear, velite, legionary, legioX, auxArcher, sacredBand,
+                                    earlySpear, earlyArcher, earlySkirm, frankish, byzantine, varangian, medSpear, longbow, longbowElite, crossbowman, genoese,
+                                    schiltron, menAtArms, pikeman, halberdier, landsknecht, arquebusier, janissary, samurai, mexica, eagleJaguar]}
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(MODELS)

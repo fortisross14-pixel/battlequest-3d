@@ -268,6 +268,32 @@ export const VAT_BY_UNIT: Record<string, { model: string; emblems?: number[] }> 
   hellenisticPhalanx: { model: 'sarissa', emblems: [3, 1] },
   romanAuxiliaries: { model: 'auxArcher', emblems: [3] },
   legioX: { model: 'legioX', emblems: [0] },
+  // Age 3 (emblem row 2: 0 cross, 1 saltire, 2 chevron, 3 roundel)
+  earlyMedievalSpearmen: { model: 'earlySpear', emblems: [3, 1, 2] },
+  earlyMedievalArchers: { model: 'earlyArcher' },
+  earlyMedievalSkirmishers: { model: 'earlySkirm', emblems: [3] },
+  frankishHeavyInfantry: { model: 'frankish', emblems: [0, 2, 3] },
+  byzantineSpearmen: { model: 'byzantine', emblems: [0, 3] },
+  varangianGuard: { model: 'varangian', emblems: [3, 1] },
+  // Age 4
+  medievalSpearmen: { model: 'medSpear', emblems: [0, 1, 2] },
+  medievalArchers: { model: 'longbow' },
+  medievalCrossbowmen: { model: 'crossbowman' },
+  scottishSchiltron: { model: 'schiltron' },
+  longbowmen: { model: 'longbow' },
+  dismountedMenAtArms: { model: 'menAtArms' },
+  englishLongbowElite: { model: 'longbowElite' },
+  genoeseCrossbowmen: { model: 'genoese', emblems: [0] },
+  // Age 5
+  explorationPikemen: { model: 'halberdier' },
+  explorationArquebusiers: { model: 'arquebusier' },
+  swissPikemen: { model: 'pikeman' },
+  landsknechts: { model: 'landsknecht' },
+  spanishArquebusiers: { model: 'arquebusier' },
+  janissaries: { model: 'janissary' },
+  samurai: { model: 'samurai' },
+  mexicaWarriors: { model: 'mexica', emblems: [3] },
+  eagleJaguarWarriors: { model: 'eagleJaguar', emblems: [3] },
 };
 
 export function figurePlan(t: UnitType): FigurePlan {

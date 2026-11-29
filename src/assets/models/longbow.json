@@ -1,0 +1,39 @@
+{
+ "name": "longbow",
+ "vertices": 424,
+ "indices": 2160,
+ "frames": 52,
+ "clips": [
+  {
+   "name": "idle",
+   "start": 0,
+   "frames": 8
+  },
+  {
+   "name": "walk",
+   "start": 8,
+   "frames": 16
+  },
+  {
+   "name": "melee",
+   "start": 24,
+   "frames": 12
+  },
+  {
+   "name": "shoot",
+   "start": 36,
+   "frames": 16
+  }
+ ],
+ "min": [
+  -0.1383468210697174,
+  -0.0037174969911575317,
+  -0.1289999932050705
+ ],
+ "max": [
+  0.34473422169685364,
+  0.5808092951774597,
+  0.19160544872283936
+ ],
+ "triangles": 720
+}
