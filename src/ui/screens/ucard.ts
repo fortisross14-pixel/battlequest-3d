@@ -25,6 +25,8 @@ export interface UCardOpts {
   /** Smaller version for crowded rows. */
   small?: boolean;
   details?: boolean;
+  /** Enemy veterans: the battle's hidden strength boost, folded into the power shown. */
+  powerScale?: number;
 }
 
 function shell(tag: 'button' | 'div', cls: string, o: UCardOpts): HTMLElement {
@@ -52,7 +54,7 @@ export function unitCard(id: string, level = 1, o: UCardOpts = {}): HTMLElement 
   else art.append(html(`<span class="uc-fallback">${unitIcon(t.symbol, side, 64, level)}</span>`));
   art.append(
     html(`<span class="uc-badge">${unitIcon(t.symbol, side, 26, level)}</span>`),
-    el('span', { class: 'uc-power', title: 'Power (a rough guide)' }, String(armyPower([{ type: id, level }]))),
+    el('span', { class: 'uc-power', title: 'Power (a rough guide)' }, String(Math.round(armyPower([{ type: id, level }]) * (o.powerScale ?? 1)))),
   );
   if (level > 1) art.append(el('span', { class: 'uc-lv' }, `Lv${level}`));
   card.append(

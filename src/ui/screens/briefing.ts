@@ -5,7 +5,15 @@ import { AGES } from '../../content/campaign/battles';
 import type { ArmyChoice, BuilderStep, CampaignBattle } from '../../content/campaign/types';
 import { ERA_UNIT_BY_ID } from '../../content/eraUnits';
 import { GENERAL_BY_ID } from '../../content/generals';
-import { armyPower, armyProblems, generalPower, limitText, problemText, setSlot, startingArmy } from '../../meta/army';
+import {
+  armyPower,
+  armyProblems,
+  generalPower,
+  limitText,
+  problemText,
+  setSlot,
+  startingArmy,
+} from '../../meta/army';
 import { RARITY_RANK } from '../../meta/cards';
 import { rankForXp } from '../../meta/profile';
 import { el } from '../hud';
@@ -27,7 +35,9 @@ function compositionTray(army: ArmyChoice, b: CampaignBattle): HTMLElement {
     const r = role(u.type);
     if (r) counts.set(r, (counts.get(r) ?? 0) + 1);
   }
-  const mine = [...counts].map(([r, n]) => `${n} ${ARCHETYPES[r as keyof typeof ARCHETYPES].name.toLowerCase()}`).join(' · ');
+  const mine = [...counts]
+    .map(([r, n]) => `${n} ${ARCHETYPES[r as keyof typeof ARCHETYPES].name.toLowerCase()}`)
+    .join(' · ');
   const enemy = b.enemy.map((e) => role(e.type) ?? '');
   const has = (rs: string[], list: (string | undefined)[]) => list.some((r) => r && rs.includes(r));
   const horse = ['lightCavalry', 'heavyCavalry', 'chariots', 'warElephants'];
@@ -35,12 +45,24 @@ function compositionTray(army: ArmyChoice, b: CampaignBattle): HTMLElement {
   const shooters = ['archers', 'crossbowmen', 'skirmishers', 'arquebusiers', 'lineInfantry'];
   const myRoles = army.units.map((u) => role(u.type));
   let tip = '';
-  if (enemy.filter((r) => horse.includes(r)).length >= 2 && !has(antiHorse, myRoles)) tip = 'They bring a lot of horse: spears or pikes facing them stop a charge.';
-  else if (enemy.filter((r) => antiHorse.includes(r)).length >= 2 && !has(shooters, myRoles)) tip = 'Their spear and pike blocks are slow: archers or guns wear them down; horse should hit their flanks.';
-  else if (enemy.filter((r) => shooters.includes(r)).length >= 2 && !has(horse, myRoles)) tip = 'Many shooters: fast horse can catch them before they do much harm.';
-  const tray = el('div', { class: 'ba-tray' }, el('span', { class: 'mine' }, mine || 'No troops yet'));
+  if (enemy.filter((r) => horse.includes(r)).length >= 2 && !has(antiHorse, myRoles))
+    tip = 'They bring a lot of horse: spears or pikes facing them stop a charge.';
+  else if (enemy.filter((r) => antiHorse.includes(r)).length >= 2 && !has(shooters, myRoles))
+    tip =
+      'Their spear and pike blocks are slow: archers or guns wear them down; horse should hit their flanks.';
+  else if (enemy.filter((r) => shooters.includes(r)).length >= 2 && !has(horse, myRoles))
+    tip = 'Many shooters: fast horse can catch them before they do much harm.';
+  const tray = el(
+    'div',
+    { class: 'ba-tray' },
+    el('span', { class: 'mine' }, mine || 'No troops yet'),
+  );
   if (tip && !tipsHidden()) {
-    const hide = el('button', { class: 'ba-tip-hide', type: 'button', 'aria-label': 'Hide tips' }, 'Hide tips');
+    const hide = el(
+      'button',
+      { class: 'ba-tip-hide', type: 'button', 'aria-label': 'Hide tips' },
+      'Hide tips',
+    );
     hide.onclick = () => {
       try {
         localStorage.setItem('battlequest3d.noTips', '1');
@@ -69,8 +91,19 @@ function tipsHidden(): boolean {
  * 2. Choose your army: the enemy's army facing yours, slots and general, Deploy.
  */
 
-const WEATHER_ICON: Record<Conditions['weather'], string> = { clear: '☀', overcast: '☁', rain: '☔', fog: '≋' };
-const TIME_ICON: Record<Conditions['time'], string> = { dawn: '🌅', morning: '🌤', noon: '☀', afternoon: '🌤', dusk: '🌇' };
+const WEATHER_ICON: Record<Conditions['weather'], string> = {
+  clear: '☀',
+  overcast: '☁',
+  rain: '☔',
+  fog: '≋',
+};
+const TIME_ICON: Record<Conditions['time'], string> = {
+  dawn: '🌅',
+  morning: '🌤',
+  noon: '☀',
+  afternoon: '🌤',
+  dusk: '🌇',
+};
 
 /** Short goals for the three stars. */
 export function starGoals(b: CampaignBattle): [string, string, string] {
@@ -103,7 +136,11 @@ function starRow(b: CampaignBattle, earned: number): HTMLElement {
   );
 }
 
-function sideBlock(who: 'you' | 'foe', s: Belligerent | undefined, fallbackLeader?: string): HTMLElement {
+function sideBlock(
+  who: 'you' | 'foe',
+  s: Belligerent | undefined,
+  fallbackLeader?: string,
+): HTMLElement {
   const leader = s?.leader ?? fallbackLeader;
   const g = generalByName(leader);
   const art = g ? generalArt(g.id) : undefined;
@@ -113,7 +150,9 @@ function sideBlock(who: 'you' | 'foe', s: Belligerent | undefined, fallbackLeade
     el(
       'div',
       { class: 'bf-portrait' },
-      art ? el('img', { src: art, alt: '' }) : el('span', { class: 'bf-crest' }, who === 'you' ? '⚑' : '⚔'),
+      art
+        ? el('img', { src: art, alt: '' })
+        : el('span', { class: 'bf-crest' }, who === 'you' ? '⚑' : '⚔'),
     ),
     el(
       'div',
@@ -174,11 +213,23 @@ function backgroundStep(app: AppApi, b: CampaignBattle, next: () => void): HTMLE
     'div',
     { class: 'bf-story' },
     ...hook.map((l, i) => el('p', { style: `--i:${i}` }, l)),
-    el('p', { class: 'bf-task', style: `--i:${hook.length}` }, el('b', {}, 'Your task: '), b.problem),
+    el(
+      'p',
+      { class: 'bf-task', style: `--i:${hook.length}` },
+      el('b', {}, 'Your task: '),
+      b.problem,
+    ),
   );
   // History (Wave D): optional, folded; what happened stays sealed until you have fought it.
   const hist = historySection(b, (p.battles[b.id]?.plays ?? 0) > 0);
-  const histBox = hist ? el('details', { class: 'bf-history' }, el('summary', {}, 'The history behind this battle'), hist) : '';
+  const histBox = hist
+    ? el(
+        'details',
+        { class: 'bf-history' },
+        el('summary', {}, 'The history behind this battle'),
+        hist,
+      )
+    : '';
   const go = button('Choose your army ›', next, 'btn primary big bf-next');
   return el(
     'section',
@@ -192,7 +243,13 @@ function backgroundStep(app: AppApi, b: CampaignBattle, next: () => void): HTMLE
 }
 
 /** Full-screen chooser for one slot: every card the same size; tap one to place it. */
-function slotPicker(app: AppApi, b: CampaignBattle, army: ArmyChoice, index: number, done: () => void): HTMLElement {
+function slotPicker(
+  app: AppApi,
+  b: CampaignBattle,
+  army: ArmyChoice,
+  index: number,
+  done: () => void,
+): HTMLElement {
   const p = app.profile;
   const close = () => {
     sheet.classList.add('out');
@@ -239,20 +296,31 @@ function slotPicker(app: AppApi, b: CampaignBattle, army: ArmyChoice, index: num
   };
   const chips = el('div', { class: 'uc-filters', role: 'tablist' });
   const chip = (label: string, age: number | null) => {
-    const c = button(label, () => {
-      ageFilter = age;
-      chips.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === c));
-      fill();
-    }, `chip-btn ${age === ageFilter ? 'on' : ''}`);
+    const c = button(
+      label,
+      () => {
+        ageFilter = age;
+        chips.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === c));
+        fill();
+      },
+      `chip-btn ${age === ageFilter ? 'on' : ''}`,
+    );
     return c;
   };
   if (ages.length > 1) {
-    chips.append(chip('All', null), ...ages.map((a) => chip(AGES.find((x) => x.id === a)?.name ?? `Age ${a}`, a)));
+    chips.append(
+      chip('All', null),
+      ...ages.map((a) => chip(AGES.find((x) => x.id === a)?.name ?? `Age ${a}`, a)),
+    );
   }
   fill();
   const sheet = el(
     'div',
-    { class: 'picker-backdrop uc-picker', role: 'dialog', 'aria-label': `Choose a troop for slot ${index + 1}` },
+    {
+      class: 'picker-backdrop uc-picker',
+      role: 'dialog',
+      'aria-label': `Choose a troop for slot ${index + 1}`,
+    },
     el(
       'div',
       { class: 'picker' },
@@ -295,8 +363,11 @@ function armyStep(app: AppApi, b: CampaignBattle, root: HTMLElement): HTMLElemen
   const power = RT_TUNING[b.id]?.enemyPower ?? 1;
   const foeG = b.enemyGeneral && GENERAL_BY_ID[b.enemyGeneral.id];
   const enemyPower =
-    Math.round(armyPower(b.enemy.map((e) => ({ type: e.type, level: e.level }))) * power) +
-    (foeG ? generalPower(foeG.rarity, b.enemyGeneral!.rank) : 0);
+    // The same rounding as the cards, so the cards add up to the total.
+    b.enemy.reduce(
+      (sum, e) => sum + Math.round(armyPower([{ type: e.type, level: e.level }]) * power),
+      0,
+    ) + (foeG ? generalPower(foeG.rarity, b.enemyGeneral!.rank) : 0);
   // Guided builder steps (GAME_DESIGN 7.4) until the battle is first won: the army starts
   // empty so the player fills the slots and picks the general themselves.
   const guided = b.builderSteps && !p.battles[b.id]?.wins ? b.builderSteps : [];
@@ -309,12 +380,29 @@ function armyStep(app: AppApi, b: CampaignBattle, root: HTMLElement): HTMLElemen
   const enemyCol = el(
     'section',
     { class: 'ba-col foe' },
-    el('div', { class: 'ba-col-head' }, el('h3', {}, 'Enemy army'), el('span', { class: 'ba-power red' }, `⚔ ${enemyPower}`)),
+    el(
+      'div',
+      { class: 'ba-col-head' },
+      el('h3', {}, 'Enemy army'),
+      power > 1 ? el('span', { class: 'ba-vets' }, `Veterans ×${power}`) : '',
+      el('span', { class: 'ba-power red' }, `⚔ ${enemyPower}`),
+    ),
+    power > 1
+      ? el(
+          'p',
+          { class: 'ba-vets-note' },
+          `Hardened troops: each fights ${power}× harder than a fresh unit of its kind.`,
+        )
+      : '',
     el(
       'div',
       { class: 'uc-row' },
-      ...(foeGen ? [generalCard(foeGen.id, b.enemyGeneral!.rank, { side: 'red', small: true })] : []),
-      ...b.enemy.map((e) => unitCard(e.type, e.level ?? 1, { side: 'red', small: true })),
+      ...(foeGen
+        ? [generalCard(foeGen.id, b.enemyGeneral!.rank, { side: 'red', small: true })]
+        : []),
+      ...b.enemy.map((e) =>
+        unitCard(e.type, e.level ?? 1, { side: 'red', small: true, powerScale: power }),
+      ),
     ),
   );
   const youCol = el('section', { class: 'ba-col you' });
@@ -334,7 +422,9 @@ function armyStep(app: AppApi, b: CampaignBattle, root: HTMLElement): HTMLElemen
 
   const render = () => {
     const current = guided.find((st) => !stepDone(st));
-    const genPower = army.general ? generalPower(GENERAL_BY_ID[army.general.id]!.rarity, army.general.rank) : 0;
+    const genPower = army.general
+      ? generalPower(GENERAL_BY_ID[army.general.id]!.rarity, army.general.rank)
+      : 0;
     const mine = armyPower(army.units) + genPower;
     const problems = armyProblems(p, b, army);
     const share = mine / Math.max(1, mine + enemyPower);
@@ -348,7 +438,8 @@ function armyStep(app: AppApi, b: CampaignBattle, root: HTMLElement): HTMLElemen
     const slots = el('div', { class: 'uc-row slots-row' });
     for (let i = 0; i < b.maxUnits; i++) {
       const u = army.units[i];
-      const open = () => root.append(slotPicker(app, b, army, Math.min(i, army.units.length), render));
+      const open = () =>
+        root.append(slotPicker(app, b, army, Math.min(i, army.units.length), render));
       const card = u
         ? unitCard(u.type, u.level ?? 1, { small: true, onPick: fixed ? undefined : open })
         : emptyCard('Choose', fixed ? undefined : open, true);
@@ -393,7 +484,12 @@ function armyStep(app: AppApi, b: CampaignBattle, root: HTMLElement): HTMLElemen
             'ol',
             { class: 'builder-tips', role: 'note', 'aria-label': 'Tutorial' },
             ...guided.map((st) =>
-              el('li', { class: stepDone(st) ? 'done' : st === current ? 'now' : '' }, stepDone(st) ? '✓ ' : '', st.text),
+              el(
+                'li',
+                { class: stepDone(st) ? 'done' : st === current ? 'now' : '' },
+                stepDone(st) ? '✓ ' : '',
+                st.text,
+              ),
             ),
           )
         : '',
@@ -409,15 +505,24 @@ function armyStep(app: AppApi, b: CampaignBattle, root: HTMLElement): HTMLElemen
   const presetsRow = (): HTMLElement => {
     const row = el('div', { class: 'ba-presets' }, el('h4', {}, 'Saved armies'));
     for (const pr of p.presets) {
-      const chip = button(pr.name, () => {
-        const r = applyPreset(p, b, pr);
-        army.units = r.army.units;
-        army.general = r.army.general;
-        pickedGeneral = true;
-        render();
-        if (r.dropped.length) youCol.append(el('p', { class: 'warn' }, `Left out: ${r.dropped.join('; ')}.`));
-      }, 'chip-btn');
-      const del = el('button', { class: 'ba-preset-del', type: 'button', 'aria-label': `Delete ${pr.name}` });
+      const chip = button(
+        pr.name,
+        () => {
+          const r = applyPreset(p, b, pr);
+          army.units = r.army.units;
+          army.general = r.army.general;
+          pickedGeneral = true;
+          render();
+          if (r.dropped.length)
+            youCol.append(el('p', { class: 'warn' }, `Left out: ${r.dropped.join('; ')}.`));
+        },
+        'chip-btn',
+      );
+      const del = el('button', {
+        class: 'ba-preset-del',
+        type: 'button',
+        'aria-label': `Delete ${pr.name}`,
+      });
       del.innerHTML = icon('trash', 14);
       del.onclick = () => {
         deletePreset(p, pr.name);
@@ -427,16 +532,26 @@ function armyStep(app: AppApi, b: CampaignBattle, root: HTMLElement): HTMLElemen
       row.append(el('span', { class: 'ba-preset' }, chip, del));
     }
     if (army.units.length) {
-      const save = button('Save this army', () => {
-        const name = window.prompt('Name this army', `Army ${p.presets.length + 1}`)?.trim();
-        if (!name) return;
-        if (!savePreset(p, name.slice(0, 24), army)) {
-          youCol.append(el('p', { class: 'warn' }, `You can keep ${MAX_PRESETS} saved armies: delete one first.`));
-          return;
-        }
-        app.save();
-        render();
-      }, 'btn small');
+      const save = button(
+        'Save this army',
+        () => {
+          const name = window.prompt('Name this army', `Army ${p.presets.length + 1}`)?.trim();
+          if (!name) return;
+          if (!savePreset(p, name.slice(0, 24), army)) {
+            youCol.append(
+              el(
+                'p',
+                { class: 'warn' },
+                `You can keep ${MAX_PRESETS} saved armies: delete one first.`,
+              ),
+            );
+            return;
+          }
+          app.save();
+          render();
+        },
+        'btn small',
+      );
       save.prepend(el('span', { class: 'i' }));
       (save.firstElementChild as HTMLElement).innerHTML = icon('save', 14);
       row.append(save);
@@ -447,7 +562,13 @@ function armyStep(app: AppApi, b: CampaignBattle, root: HTMLElement): HTMLElemen
   return el(
     'section',
     { class: 'bf bf-army' },
-    el('div', { class: 'ba-face' }, youCol, el('div', { class: 'ba-mid' }, el('span', { class: 'bf-vs' }, 'VS'), meter), enemyCol),
+    el(
+      'div',
+      { class: 'ba-face' },
+      youCol,
+      el('div', { class: 'ba-mid' }, el('span', { class: 'bf-vs' }, 'VS'), meter),
+      enemyCol,
+    ),
     el('div', { class: 'bf-actions' }, deployBtn),
   );
 }
@@ -487,5 +608,10 @@ export function conditionsLine(id: string): HTMLElement | null {
   const c = BATTLE_CONDITIONS[id];
   if (!c) return null;
   const effect = conditionsEffect(c);
-  return el('p', { class: 'conditions' }, el('b', {}, conditionsText(c)), effect ? ` — ${effect}` : '');
+  return el(
+    'p',
+    { class: 'conditions' },
+    el('b', {}, conditionsText(c)),
+    effect ? ` — ${effect}` : '',
+  );
 }
