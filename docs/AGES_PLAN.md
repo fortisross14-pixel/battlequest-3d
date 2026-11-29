@@ -10,7 +10,7 @@ Ages 0–2 are playable (37 battles). Ages 3–9 are listed in `src/content/camp
 4. **Age map**: `src/content/maps/age-N.json/svg` (`scripts/maps/`).
 5. **Art**: one 6×6 troop sheet and one generals sheet per age, from the prompt in `docs/art/unit-card-prompt.md`, then `python3 scripts/art/slice-cards.py`.
 6. **3D**: new soldier models and any new terrain or rule the age needs (below).
-7. **Balance**: `rt-tune.ts` for the new battles, then `rt-campaign.ts` for the whole campaign, and a hand play-test of the outliers.
+7. **Balance**: `rt-armies.ts` for the new battles, then `rt-campaign.ts` for the whole campaign, and a hand play-test of the outliers.
 
 ## Age by age
 

@@ -1,3 +1,4 @@
+import { withRtArmy } from './rtArmies';
 import { Cohesion } from '../../core/types';
 import { AGES, AGE_BY_ID } from './ages';
 import { KADESH_BUILDER_STEPS, KADESH_TUTORIAL, MEGIDDO_TUTORIAL } from './tutorial';
@@ -182,7 +183,7 @@ export const CAMPAIGN: CampaignBattle[] = [
   ...AGE3.battles,
   ...AGE4.battles,
   ...AGE5.battles,
-];
+].map(withRtArmy);
 
 export const BATTLE_BY_ID: Record<string, CampaignBattle> = Object.fromEntries(
   CAMPAIGN.map((b) => [b.id, b]),

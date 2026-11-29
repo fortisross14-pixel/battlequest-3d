@@ -1,6 +1,6 @@
 import type { Posture } from '../ai/utility';
 import { Cohesion, otherSide, type Side } from '../core/types';
-import { angleTo, arcOf, dist, hasTag, isCav, isFighting, isRouted, isShooter, shotProblem, wrap } from './combat';
+import { angleTo, arcOf, canShoot, damageCalc, dist, hasTag, isCav, isFighting, isRouted, isShooter, shootRange, shotProblem, wrap } from './combat';
 import { formationsOf, type Formation } from './depth';
 import { DEG, RT } from './config';
 import { applyCommand, canRun, generalUnitOf, inCommandRadius, skillNeedsTarget } from './sim';
@@ -9,6 +9,13 @@ import type { P2, RtOrder, RtState, RtUnit } from './types';
 /**
  * Real-time enemy AI: thinks once a second and gives orders through the same commands
  * as the player. Postures come from the battle data (defensive, aggressive, timed attack).
+ *
+ * How it fights (2026-11-29 rewrite, docs/DECISIONS.md):
+ * - the general's guard joins nearby fights two against one, and pulls out when hurt;
+ * - idle troops (even holding ones) go to help a friend in melee, a wavering one first;
+ * - cavalry pick targets by the real combat maths (damage dealt against damage taken);
+ * - troops under missile fire go for the shooters instead of standing in the arrows.
+ * Each can be switched off (AI_FEATURES) for scripts/balance/rt-duel.ts.
  */
 export class RtAi {
   private next = 0.5;
@@ -18,6 +25,8 @@ export class RtAi {
   /** Cavalry swinging round to a flank: unit id → target id and the time it set off. */
   private flanking = new Map<string, { target: string; since: number }>();
   private lastGeneralMove = -99;
+  /** Strength at the last think, to notice missile fire. */
+  private lastStrength = new Map<string, number>();
 
   constructor(
     readonly side: Side,
@@ -62,17 +71,35 @@ export class RtAi {
     const reserve = this.pickReserve(mine, gen, attack);
     for (const u of mine) {
       if (u === gen) continue;
+      const hurt = (this.lastStrength.get(u.id) ?? u.strength) - u.strength;
+      this.lastStrength.set(u.id, u.strength);
       if (this.regroup(s, u, gen)) continue;
       if (u.engaged.length || u.autoPath.length) continue;
       if (this.shape(s, u, foes)) continue;
       if (u.id === reserve && this.holdReserve(s, u, mine, foes, gen)) continue;
-      if (isShooter(u.type)) this.shooter(s, u, foes, attack);
-      else this.melee(s, u, foes, attack, targeted);
+      if (isShooter(u.type)) {
+        this.shooter(s, u, foes, attack);
+        continue;
+      }
+      if (AI_FEATURES.fire && hurt > 0.5 && this.answerFire(s, u, foes)) continue;
+      this.melee(s, u, foes, attack, targeted);
     }
     if (gen && isFighting(gen)) {
       this.general(s, gen, mine, foes);
       this.skills(s, gen);
     }
+  }
+
+  /** Melee troops losing men to missiles go for the nearest shooter in reach. */
+  private answerFire(s: RtState, u: RtUnit, foes: RtUnit[]): boolean {
+    const reach = isCav(u.type) ? 9 : 5.5;
+    const shooters = foes.filter((f) => canShoot(f.type) && dist(f, u) <= shootRange(s, f) + 0.5 && dist(f, u) < reach);
+    const t = closest(u, shooters);
+    if (!t) return false;
+    // Not into braced spears with horse.
+    if (isCav(u.type) && (hasTag(t, 'AntiCavalry') || hasTag(t, 'AntiCavalryStrong')) && arcOf(t, u) === 'front') return false;
+    if (u.order.kind !== 'attack' || u.order.targetId !== t.id) order(s, u, { kind: 'attack', targetId: t.id, run: false });
+    return true;
   }
 
   /** One melee unit stays back with the general until the line needs it. */
@@ -191,10 +218,24 @@ export class RtAi {
     let bs = Infinity;
     for (const f of foes) {
       const d = dist(u, f);
-      if (d > reach) continue;
-      let score = d + (targeted.get(f.id) ?? 0) * 1.2;
+      // Support: an enemy already fighting one of ours is fair game further out, even when
+      // holding, and more so if our unit there is wavering.
+      const friends = AI_FEATURES.support
+        ? f.engaged.map((id) => s.units.find((x) => x.id === id)!).filter((x) => x && x.side === this.side)
+        : [];
+      const support = friends.length > 0 && d <= AI.supportCells;
+      if (d > reach && !support) continue;
+      let score = d + (targeted.get(f.id) ?? 0) * AI.spreadWeight;
+      if (support) {
+        score -= AI.supportBonus;
+        if (friends.some((m) => m.cohesion >= Cohesion.Disrupted || m.strength < 55)) score -= AI.reliefBonus;
+      }
+      // The real combat maths: how much we would deal against how much we would take.
+      const dealt = damageCalc(s, u, f, isCav(u.type) ? 'charge' : 'melee', 2).expected;
+      const taken = damageCalc(s, f, u, isCav(u.type) ? 'counter' : 'melee').expected;
+      if (AI_FEATURES.trade && isCav(u.type)) score -= AI.tradeWeight * Math.log((dealt + 0.05) / (taken + 0.05));
       if (isShooter(f.type)) score -= 1.5;
-      if (f.engaged.length) score -= 2;
+      if (f.engaged.length) score -= AI.joinBonus;
       if (f.cohesion >= Cohesion.Fragmented) score -= 1;
       if (isCav(u.type) && (hasTag(f, 'AntiCavalry') || hasTag(f, 'AntiCavalryStrong')) && arcOf(f, u) === 'front')
         score += 5;
@@ -225,6 +266,7 @@ export class RtAi {
   }
 
   private general(s: RtState, g: RtUnit, mine: RtUnit[], foes: RtUnit[]): void {
+    if (AI_FEATURES.commitGeneral && this.commitGeneral(s, g, foes)) return;
     if (g.engaged.length) return;
     const army = mine.filter((u) => u !== g);
     const threat = closest(g, foes)!;
@@ -252,6 +294,40 @@ export class RtAi {
         order: { kind: 'move', to: goal, facing: angleTo(goal, threat), run: dist(threat, g) < 2.4 },
       });
     }
+  }
+
+  /**
+   * The general's guard is one of the best units on the field: it joins a fight close by,
+   * two against one, and pulls out again when it is hurt (losing the general breaks the army).
+   */
+  private commitGeneral(s: RtState, g: RtUnit, foes: RtUnit[]): boolean {
+    const hurt = g.strength < AI.generalOutStrength || g.cohesion >= Cohesion.Disrupted;
+    if (g.engaged.length) {
+      if (!hurt) return true;
+      const threat = closest(g, foes)!;
+      const a = angleTo(threat, g);
+      const to = { x: clamp(g.x + Math.cos(a) * 2.5, 0.6, s.map.width - 0.6), y: clamp(g.y + Math.sin(a) * 2.5, 0.6, s.map.height - 0.6) };
+      if (g.order.kind !== 'move') order(s, g, { kind: 'move', to, facing: angleTo(to, threat), run: true });
+      return true;
+    }
+    if (hurt || g.strength < AI.generalInStrength) return false;
+    // A fresh enemy closing on the general: don't ride into it.
+    if (foes.some((f) => !f.engaged.length && !isShooter(f.type) && dist(f, g) < 2.5)) return false;
+    let best: RtUnit | undefined;
+    let bs = Infinity;
+    for (const f of foes) {
+      const d = dist(g, f);
+      if (d > AI.generalReach || !f.engaged.some((id) => s.units.find((x) => x.id === id)?.side === this.side)) continue;
+      if (isCav(g.type) && (hasTag(f, 'AntiCavalry') || hasTag(f, 'AntiCavalryStrong')) && arcOf(f, g) === 'front') continue;
+      const score = d - (f.cohesion >= Cohesion.Disrupted ? 2 : 0) - (100 - f.strength) / 25;
+      if (score < bs) {
+        bs = score;
+        best = f;
+      }
+    }
+    if (!best) return false;
+    if (g.order.kind !== 'attack' || g.order.targetId !== best.id) order(s, g, { kind: 'attack', targetId: best.id, run: false });
+    return true;
   }
 
   private skills(s: RtState, g: RtUnit): void {
@@ -300,6 +376,29 @@ export class RtAi {
     }
   }
 }
+
+/** Each new behaviour can be switched off (for the duel script's comparisons). */
+export const AI_FEATURES = { commitGeneral: true, support: true, fire: true, trade: true };
+
+/** Behaviour numbers for the AI (kept here: they are how it plays, not rules). */
+export const AI = {
+  /** Weight of the damage trade against distance when choosing a target. */
+  tradeWeight: 1.6,
+  /** Extra cost of a target per friend already attacking it (spreads the line). */
+  spreadWeight: 1.2,
+  /** Bonus for joining a fight already going on. */
+  joinBonus: 2,
+  /** Support reaches enemies fighting a friend this far away (cells), even when holding. */
+  supportCells: 8,
+  supportBonus: 2,
+  /** Extra pull towards a friend who is wavering. */
+  reliefBonus: 3,
+  /** The general joins a fight this close (cells) while his guard is this strong (%). */
+  generalReach: 7,
+  generalInStrength: 55,
+  /** …and pulls out below this. */
+  generalOutStrength: 35,
+};
 
 function order(s: RtState, u: RtUnit, o: RtOrder): void {
   applyCommand(s, { type: 'order', unitIds: [u.id], order: o });

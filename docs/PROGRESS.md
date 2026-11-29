@@ -76,6 +76,7 @@ Milestone checklist. See section 12 of `GAME_DESIGN.md`.
 - Pacing slowed for 3–5 minute battles (AI vs AI: 2–3 minutes). Win rates and difficulty per battle are not measured yet: that is the balance phase.
 - The turn-based Pixi battle code (`src/render`, `src/ui/controller.ts`, `src/ui/hud.ts`, `src/ai`) is no longer used in play but is kept, with its tests, for its data and helpers.
 - "Hot-seat battle" on the menu now opens a quick battle against the AI on the river sandbox map.
+- Enemy armies (2026-11-29, no hidden boost): sized against an AI stand-in in whole units and levels, so 20 of 85 battles sit more than 30 points from their win-rate target (see docs/balance/2026-11-29-ai-and-armies.md). Play-test before tuning by hand.
 
 ## BattleQuest 3D roadmap (owner, 2026-11-28)
 

@@ -13,6 +13,7 @@ import type { ArmyChoice, CampaignBattle } from '../../src/content/campaign/type
 import { applyRtTuning, RT_TUNING, type RtTuning } from '../../src/content/campaign/rtBalance';
 import { evaluate } from '../../src/meta/rewards';
 import { RtAi } from '../../src/rt/ai';
+import { LegacyAi } from './legacyAi';
 import { RT } from '../../src/rt/config';
 import { toBattleState } from '../../src/rt/convert';
 import { createRtBattle, step } from '../../src/rt/sim';
@@ -38,15 +39,26 @@ export function packs(a: ArmyChoice): ArmyChoice {
   };
 }
 
-export function play(b: CampaignBattle, army: ArmyChoice, seed: number, tuning: Record<string, RtTuning> = RT_TUNING) {
+/**
+ * One headless battle. The player's side is always the frozen old AI (a fixed stand-in for
+ * a person); the enemy is the game's AI (`new`) or, for comparisons, the old one.
+ */
+export function play(
+  b: CampaignBattle,
+  army: ArmyChoice,
+  seed: number,
+  tuning: Record<string, RtTuning> = RT_TUNING,
+  enemyAi: 'new' | 'legacy' = 'new',
+) {
   const sc = buildScenario(b, army, seed);
   applyRtTuning(b, sc, tuning);
   const arrivals = Object.fromEntries(
     Object.entries(addReinforcements(b, sc)).map(([id, t]) => [id, (t - 1) * RT.clockTurnSeconds]),
   );
   const s = createRtBattle(sc, { conditions: BATTLE_CONDITIONS[b.id], arrivals });
-  const red = new RtAi('red', { posture: b.posture, attackTurn: b.attackTurn });
-  const blue = new RtAi('blue', {
+  const Enemy = enemyAi === 'new' ? RtAi : LegacyAi;
+  const red = new Enemy('red', { posture: b.posture, attackTurn: b.attackTurn });
+  const blue = new LegacyAi('blue', {
     posture: b.testPosture ?? (b.holdOut ? 'defensive' : 'aggressive'),
     huntGeneral: b.bonus.kind === 'enemyGeneralLost',
   });

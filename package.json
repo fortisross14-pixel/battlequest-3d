@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "balance": "tsx scripts/balance/index.ts",
     "balance:rt": "tsx scripts/balance/rt-campaign.ts",
-    "balance:tune": "tsx scripts/balance/rt-tune.ts",
+    "balance:armies": "tsx scripts/balance/rt-armies.ts",
+    "balance:duel": "tsx scripts/balance/rt-duel.ts",
     "visual-check": "node scripts/visual-check.mjs"
   },
   "dependencies": {

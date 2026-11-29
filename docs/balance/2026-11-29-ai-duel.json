@@ -1,0 +1,446 @@
+{
+  "mirror": {
+    "games": 696,
+    "newWins": 382,
+    "oldWins": 314,
+    "draws": 0,
+    "oldVsOldBlueWins": "74/174"
+  },
+  "campaign": [
+    {
+      "id": "megiddo",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "kadesh",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "qarqar",
+      "oldEnemy": 100,
+      "newEnemy": 0
+    },
+    {
+      "id": "marathon",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "thermopylae",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "plataea",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "leuctra",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "chaeronea",
+      "oldEnemy": 88,
+      "newEnemy": 0
+    },
+    {
+      "id": "granicus",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "issus",
+      "oldEnemy": 100,
+      "newEnemy": 63
+    },
+    {
+      "id": "gaugamela",
+      "oldEnemy": 100,
+      "newEnemy": 88
+    },
+    {
+      "id": "hydaspes",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "delium",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "mantinea418",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "cunaxa",
+      "oldEnemy": 100,
+      "newEnemy": 88
+    },
+    {
+      "id": "coronea",
+      "oldEnemy": 100,
+      "newEnemy": 0
+    },
+    {
+      "id": "mantinea362",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "persianGate",
+      "oldEnemy": 88,
+      "newEnemy": 88
+    },
+    {
+      "id": "jaxartes",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "heraclea",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "trebia",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "lakeTrasimene",
+      "oldEnemy": 100,
+      "newEnemy": 0
+    },
+    {
+      "id": "cannae",
+      "oldEnemy": 88,
+      "newEnemy": 38
+    },
+    {
+      "id": "zama",
+      "oldEnemy": 100,
+      "newEnemy": 25
+    },
+    {
+      "id": "cynoscephalae",
+      "oldEnemy": 100,
+      "newEnemy": 63
+    },
+    {
+      "id": "pydna",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "carrhae",
+      "oldEnemy": 88,
+      "newEnemy": 0
+    },
+    {
+      "id": "alesia",
+      "oldEnemy": 100,
+      "newEnemy": 88
+    },
+    {
+      "id": "pharsalus",
+      "oldEnemy": 100,
+      "newEnemy": 75
+    },
+    {
+      "id": "teutoburgForest",
+      "oldEnemy": 100,
+      "newEnemy": 13
+    },
+    {
+      "id": "adrianople",
+      "oldEnemy": 13,
+      "newEnemy": 13
+    },
+    {
+      "id": "bagradas",
+      "oldEnemy": 75,
+      "newEnemy": 0
+    },
+    {
+      "id": "metaurus",
+      "oldEnemy": 88,
+      "newEnemy": 50
+    },
+    {
+      "id": "bibracte",
+      "oldEnemy": 100,
+      "newEnemy": 50
+    },
+    {
+      "id": "munda",
+      "oldEnemy": 75,
+      "newEnemy": 0
+    },
+    {
+      "id": "edessa",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "argentoratum",
+      "oldEnemy": 100,
+      "newEnemy": 25
+    },
+    {
+      "id": "catalaunianPlains",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "taginae",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "yarmouk",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "tours",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "lechfeld",
+      "oldEnemy": 100,
+      "newEnemy": 13
+    },
+    {
+      "id": "stamfordBridge",
+      "oldEnemy": 88,
+      "newEnemy": 25
+    },
+    {
+      "id": "hastings",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "manzikert",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "dorylaeum",
+      "oldEnemy": 63,
+      "newEnemy": 100
+    },
+    {
+      "id": "legnano",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "dara",
+      "oldEnemy": 88,
+      "newEnemy": 13
+    },
+    {
+      "id": "alQadisiyyah",
+      "oldEnemy": 100,
+      "newEnemy": 13
+    },
+    {
+      "id": "talas",
+      "oldEnemy": 100,
+      "newEnemy": 0
+    },
+    {
+      "id": "roncevauxPass",
+      "oldEnemy": 100,
+      "newEnemy": 88
+    },
+    {
+      "id": "clontarf",
+      "oldEnemy": 100,
+      "newEnemy": 25
+    },
+    {
+      "id": "ascalon",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "hattin",
+      "oldEnemy": 25,
+      "newEnemy": 0
+    },
+    {
+      "id": "arsuf",
+      "oldEnemy": 63,
+      "newEnemy": 0
+    },
+    {
+      "id": "bouvines",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "mohi",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "ainJalut",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "stirlingBridge",
+      "oldEnemy": 13,
+      "newEnemy": 0
+    },
+    {
+      "id": "bannockburn",
+      "oldEnemy": 100,
+      "newEnemy": 50
+    },
+    {
+      "id": "crecy",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "poitiers",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "grunwald",
+      "oldEnemy": 25,
+      "newEnemy": 0
+    },
+    {
+      "id": "agincourt",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "lasNavasTolosa",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "battleIce",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "kulikovo",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "aljubarrota",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "nicopolis",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "ankara",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "morat",
+      "oldEnemy": 50,
+      "newEnemy": 0
+    },
+    {
+      "id": "fornovo",
+      "oldEnemy": 88,
+      "newEnemy": 50
+    },
+    {
+      "id": "cerignola",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "ravenna",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "marignano",
+      "oldEnemy": 100,
+      "newEnemy": 75
+    },
+    {
+      "id": "otumba",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "pavia",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "mohacs",
+      "oldEnemy": 13,
+      "newEnemy": 0
+    },
+    {
+      "id": "panipat",
+      "oldEnemy": 0,
+      "newEnemy": 0
+    },
+    {
+      "id": "nagashino",
+      "oldEnemy": 25,
+      "newEnemy": 38
+    },
+    {
+      "id": "sekigahara",
+      "oldEnemy": 100,
+      "newEnemy": 88
+    },
+    {
+      "id": "khanwa",
+      "oldEnemy": 88,
+      "newEnemy": 13
+    },
+    {
+      "id": "cajamarca",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "ceresole",
+      "oldEnemy": 25,
+      "newEnemy": 0
+    },
+    {
+      "id": "okehazama",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "kawanakajima",
+      "oldEnemy": 100,
+      "newEnemy": 100
+    },
+    {
+      "id": "alcacerQuibir",
+      "oldEnemy": 100,
+      "newEnemy": 88
+    }
+  ]
+}

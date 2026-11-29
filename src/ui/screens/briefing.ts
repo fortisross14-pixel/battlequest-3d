@@ -17,7 +17,6 @@ import {
 import { RARITY_RANK } from '../../meta/cards';
 import { rankForXp } from '../../meta/profile';
 import { el } from '../hud';
-import { RT_TUNING } from '../../content/campaign/rtBalance';
 import { ageArt, generalArt, troopArt } from '../art';
 import { turnsToClock } from '../clockText';
 import { button, shell, type AppApi } from './common';
@@ -360,14 +359,10 @@ function slotPicker(
 function armyStep(app: AppApi, b: CampaignBattle, root: HTMLElement): HTMLElement {
   const p = app.profile;
   const fixed = !!b.fixedArmy;
-  const power = RT_TUNING[b.id]?.enemyPower ?? 1;
   const foeG = b.enemyGeneral && GENERAL_BY_ID[b.enemyGeneral.id];
   const enemyPower =
-    // The same rounding as the cards, so the cards add up to the total.
-    b.enemy.reduce(
-      (sum, e) => sum + Math.round(armyPower([{ type: e.type, level: e.level }]) * power),
-      0,
-    ) + (foeG ? generalPower(foeG.rarity, b.enemyGeneral!.rank) : 0);
+    b.enemy.reduce((sum, e) => sum + armyPower([{ type: e.type, level: e.level }]), 0) +
+    (foeG ? generalPower(foeG.rarity, b.enemyGeneral!.rank) : 0);
   // Guided builder steps (GAME_DESIGN 7.4) until the battle is first won: the army starts
   // empty so the player fills the slots and picks the general themselves.
   const guided = b.builderSteps && !p.battles[b.id]?.wins ? b.builderSteps : [];
@@ -384,25 +379,15 @@ function armyStep(app: AppApi, b: CampaignBattle, root: HTMLElement): HTMLElemen
       'div',
       { class: 'ba-col-head' },
       el('h3', {}, 'Enemy army'),
-      power > 1 ? el('span', { class: 'ba-vets' }, `Veterans ×${power}`) : '',
       el('span', { class: 'ba-power red' }, `⚔ ${enemyPower}`),
     ),
-    power > 1
-      ? el(
-          'p',
-          { class: 'ba-vets-note' },
-          `Hardened troops: each fights ${power}× harder than a fresh unit of its kind.`,
-        )
-      : '',
     el(
       'div',
       { class: 'uc-row' },
       ...(foeGen
         ? [generalCard(foeGen.id, b.enemyGeneral!.rank, { side: 'red', small: true })]
         : []),
-      ...b.enemy.map((e) =>
-        unitCard(e.type, e.level ?? 1, { side: 'red', small: true, powerScale: power }),
-      ),
+      ...b.enemy.map((e) => unitCard(e.type, e.level ?? 1, { side: 'red', small: true })),
     ),
   );
   const youCol = el('section', { class: 'ba-col you' });
