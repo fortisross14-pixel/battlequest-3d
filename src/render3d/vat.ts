@@ -1,7 +1,5 @@
 import * as THREE from 'three';
 import type { Side } from '../core/types';
-import hopliteMeta from '../assets/models/hoplite.json';
-import hopliteBin from '../assets/models/hoplite.bin?url';
 
 /**
  * Baked-animation soldiers (vertex animation textures), test unit: the hoplite built in
@@ -40,9 +38,14 @@ export interface VatModel {
   vertices: number;
 }
 
-const MODELS: Record<string, { meta: VatMeta; url: string }> = {
-  hoplite: { meta: hopliteMeta as VatMeta, url: hopliteBin },
-};
+// Every model built by scripts/models/build_troops.py.
+const METAS = import.meta.glob('../assets/models/*.json', { eager: true, import: 'default' }) as Record<string, VatMeta>;
+const BINS = import.meta.glob('../assets/models/*.bin', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const MODELS: Record<string, { meta: VatMeta; url: string }> = Object.fromEntries(
+  Object.entries(METAS)
+    .map(([path, meta]) => [meta.name, { meta, url: BINS[path.replace(/\.json$/, '.bin')]! }] as const)
+    .filter(([, m]) => !!m.url),
+);
 const loaded = new Map<string, VatModel>();
 
 /** Starts loading every baked model (call once at start; battles use what has arrived). */
@@ -109,9 +112,115 @@ const TEAM: Record<Side, { main: string; dark: string; trim: string; shield: str
   blue: { main: '#2f5d9e', dark: '#1f3f6e', trim: '#d9c27a', shield: '#3a6db0' },
   red: { main: '#b23a3a', dark: '#7a2424', trim: '#e0c070', shield: '#a83a32' },
 };
-const PALETTE = ['#cfa688', '#b8964e', '#7d5d2c', '#e9dfc6', '#6a4a2e', '#7a5534', '#8e9398', 'team', 'teamDark', 'teamTrim', '#2e2218', '#5a3d26', '#1a1410'];
+// Keep in step with PALETTE in scripts/models/kit.py.
+const PALETTE = [
+  '#cfa688', '#b8964e', '#7d5d2c', '#e9dfc6', '#6a4a2e', '#7a5534', '#8e9398', 'team', 'teamDark', 'teamTrim',
+  '#2e2218', '#5a3d26', '#1a1410', '#efe9da', '#6b5236', '#b8945a', '#e0b43a', '#8a7a62', '#4a4036', '#a7adb3',
+  '#7a3a2a', '#d8d2c4', '#3f8a5a', '#8a8378', '#c9b48a',
+];
 
-/** Draws the emblem for slot k (0 lambda, 1 octopus, 2 owl, 3 star) in a 256² square. */
+/**
+ * Emblem rows (see scripts/models/kit.py): row 0 Egypt and Rome (thunderbolt, wreath, cowhide,
+ * plain), row 1 Greece (lambda, octopus, owl, star), row 2 later ages (cross, saltire,
+ * chevron, roundel).
+ */
+function emblemRow0(g: CanvasRenderingContext2D, k: number, x: number, y: number, side: Side): void {
+  const t = TEAM[side];
+  const cx = x + 128;
+  const cy = y + 128;
+  g.fillStyle = k === 2 ? '#e8dcc0' : t.shield;
+  g.fillRect(x, y, 256, 256);
+  g.strokeStyle = '#e0c070';
+  g.fillStyle = '#e0c070';
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  if (k === 0) {
+    // Jupiter's winged thunderbolt.
+    g.lineWidth = 12;
+    g.beginPath();
+    g.moveTo(cx - 10, cy - 90);
+    g.lineTo(cx + 12, cy - 20);
+    g.lineTo(cx - 12, cy + 20);
+    g.lineTo(cx + 10, cy + 90);
+    g.stroke();
+    for (const d of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(cx, cy);
+      g.quadraticCurveTo(cx + d * 60, cy - 50, cx + d * 110, cy - 20);
+      g.quadraticCurveTo(cx + d * 60, cy - 10, cx, cy + 6);
+      g.fill();
+    }
+    g.strokeStyle = 'rgba(224,192,112,0.8)';
+    g.lineWidth = 8;
+    g.strokeRect(x + 14, y + 14, 228, 228);
+  } else if (k === 1) {
+    // A laurel wreath.
+    g.lineWidth = 9;
+    for (const d of [-1, 1]) {
+      g.beginPath();
+      g.arc(cx, cy, 70, Math.PI / 2 + d * 0.3, Math.PI / 2 + d * 2.6, d < 0);
+      g.stroke();
+      for (let i = 0; i < 7; i++) {
+        const a = Math.PI / 2 + d * (0.5 + i * 0.32);
+        g.beginPath();
+        g.ellipse(cx + Math.cos(a) * 70, cy + Math.sin(a) * 70, 16, 7, a + d * 0.8, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  } else if (k === 2) {
+    // Cowhide, as on Egyptian shields, with a team-coloured rim.
+    g.fillStyle = '#3a2a1e';
+    for (const [dx, dy, r] of [[-50, -40, 30], [30, -60, 22], [40, 20, 36], [-30, 50, 26], [-70, 20, 16], [70, -10, 14]]) {
+      g.beginPath();
+      g.ellipse(cx + dx!, cy + dy!, r!, r! * 0.75, dx! * 0.02, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.strokeStyle = t.main;
+    g.lineWidth = 22;
+    g.strokeRect(x + 11, y + 11, 234, 234);
+  } else {
+    // Plain team colour with a boss ring.
+    g.lineWidth = 10;
+    g.beginPath();
+    g.arc(cx, cy, 46, 0, Math.PI * 2);
+    g.stroke();
+  }
+}
+
+function emblemRow2(g: CanvasRenderingContext2D, k: number, x: number, y: number, side: Side): void {
+  const t = TEAM[side];
+  g.fillStyle = k % 2 ? '#e8dcc0' : t.shield;
+  g.fillRect(x, y, 256, 256);
+  g.fillStyle = k % 2 ? t.main : '#efe3c4';
+  if (k === 0) {
+    g.fillRect(x + 108, y + 20, 40, 216);
+    g.fillRect(x + 20, y + 90, 216, 40);
+  } else if (k === 1) {
+    g.save();
+    g.translate(x + 128, y + 128);
+    for (const a of [Math.PI / 4, -Math.PI / 4]) {
+      g.rotate(a);
+      g.fillRect(-20, -150, 40, 300);
+      g.rotate(-a);
+    }
+    g.restore();
+  } else if (k === 2) {
+    g.beginPath();
+    g.moveTo(x, y + 170);
+    g.lineTo(x + 128, y + 70);
+    g.lineTo(x + 256, y + 170);
+    g.lineTo(x + 256, y + 210);
+    g.lineTo(x + 128, y + 110);
+    g.lineTo(x, y + 210);
+    g.fill();
+  } else {
+    g.beginPath();
+    g.arc(x + 128, y + 128, 64, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+/** Draws the Greek emblem for slot k (0 lambda, 1 octopus, 2 owl, 3 star) in a 256² square. */
 function emblem(g: CanvasRenderingContext2D, k: number, x: number, y: number, side: Side): void {
   const t = TEAM[side];
   const cx = x + 128;
@@ -194,7 +303,11 @@ export function paletteTexture(side: Side): THREE.Texture {
     g.fillStyle = col === 'team' ? t.main : col === 'teamDark' ? t.dark : col === 'teamTrim' ? t.trim : col;
     g.fillRect((i % 16) * 64, Math.floor(i / 16) * 64, 64, 64);
   });
-  for (let k = 0; k < 4; k++) emblem(g, k, k * 256, 512, side);
+  for (let k = 0; k < 4; k++) {
+    emblemRow0(g, k, k * 256, 256, side);
+    emblem(g, k, k * 256, 512, side);
+    emblemRow2(g, k, k * 256, 768, side);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;

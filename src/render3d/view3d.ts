@@ -433,6 +433,7 @@ export class View3D {
     const b = new THREE.Vector3();
     for (const e of events) {
       if (e.type === 'shot') {
+        this.armies.noteShot(e.unitId, now);
         const n = e.kind === 'ball' ? 1 : e.kind === 'bullet' ? 8 : e.kind === 'javelin' ? 8 : 12;
         for (let i = 0; i < n; i++) {
           if (!this.armies.figurePos(e.unitId, a) || !this.armies.figurePos(e.targetId, b)) break;

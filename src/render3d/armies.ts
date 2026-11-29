@@ -73,6 +73,13 @@ export class Armies {
   private meshes = new Map<string, THREE.InstancedMesh>();
   private units = new Map<string, UnitFigs>();
   private rnd = rand(12345);
+  /** When each unit last loosed a volley (its archers play the shoot clip for a while). */
+  private shotAt = new Map<string, number>();
+
+  noteShot(unitId: string, time: number): void {
+    this.shotAt.set(unitId, time);
+  }
+
   /** Meshes drawn from baked models, by mesh key. */
   private vats = new Map<string, VatModel>();
 
@@ -127,7 +134,7 @@ export class Armies {
         });
       };
       const start = aliveCount(plan, u.strength);
-      const emblemOf = () => (plan.vatEmblem ?? Math.floor(this.rnd() * 4));
+      const emblemOf = () => (plan.vatEmblems ? plan.vatEmblems[Math.floor(this.rnd() * plan.vatEmblems.length)]! : Math.floor(this.rnd() * 4));
       for (let i = 0; i < plan.count; i++) mk(plan.kind, false, i < start ? i : -1);
       if (this.vats.has(`${plan.kind}-${u.side}`)) {
         const m = this.meshes.get(`${plan.kind}-${u.side}`)!;
@@ -318,8 +325,9 @@ export class Armies {
         // Baked clips: thrust in the front ranks of a melee, walk on the move, else idle.
         const fr = mesh.geometry.getAttribute('aFrame') as THREE.InstancedBufferAttribute;
         const front = u.engaged.length > 0 && Math.floor(f.slot / plan.files) <= 1;
-        const c = !f.alive ? vat.clips.idle! : front ? vat.clips.thrust! : f.moving ? vat.clips.walk! : vat.clips.idle!;
-        const t = !f.alive ? 0 : c === vat.clips.walk ? f.phase / (Math.PI * 2) : c === vat.clips.thrust ? time * 1.3 + f.seed : time * 0.4 + f.seed;
+        const shooting = !!vat.clips.shoot && !u.engaged.length && !f.moving && time - (this.shotAt.get(u.id) ?? -99) < 3;
+        const c = !f.alive ? vat.clips.idle! : front ? vat.clips.melee! : shooting ? vat.clips.shoot! : f.moving ? vat.clips.walk! : vat.clips.idle!;
+        const t = !f.alive ? 0 : c === vat.clips.walk ? f.phase / (Math.PI * 2) : c === vat.clips.melee ? time * 1.3 + f.seed : c === vat.clips.shoot ? time * 0.7 + f.seed : time * 0.4 + f.seed;
         fr.setX(f.index, c.start + (Math.floor((t - Math.floor(t)) * c.frames) % c.frames));
         fr.needsUpdate = true;
       }

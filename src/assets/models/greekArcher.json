@@ -1,0 +1,39 @@
+{
+ "name": "greekArcher",
+ "vertices": 428,
+ "indices": 2172,
+ "frames": 52,
+ "clips": [
+  {
+   "name": "idle",
+   "start": 0,
+   "frames": 8
+  },
+  {
+   "name": "walk",
+   "start": 8,
+   "frames": 16
+  },
+  {
+   "name": "melee",
+   "start": 24,
+   "frames": 12
+  },
+  {
+   "name": "shoot",
+   "start": 36,
+   "frames": 16
+  }
+ ],
+ "min": [
+  -0.12400379031896591,
+  -0.0037174969911575317,
+  -0.1289999932050705
+ ],
+ "max": [
+  0.2741250991821289,
+  0.5570024251937866,
+  0.16853778064250946
+ ],
+ "triangles": 724
+}

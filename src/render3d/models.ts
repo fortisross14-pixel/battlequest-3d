@@ -239,19 +239,35 @@ export interface FigurePlan {
   loose: number;
   /** Horses: the gait and fall animations (defaults by kind). */
   mounted?: boolean;
-  /** Baked models: a fixed shield emblem for the whole unit. */
-  vatEmblem?: number;
+  /** Baked models: the shield emblems the men pick from (slots of the model's emblem row). */
+  vatEmblems?: number[];
 }
 
 /**
  * Troops drawn by a baked Blender model (Wave B test unit), when it has loaded; `emblem`
  * fixes the shield design (0 lambda, 1 octopus, 2 owl, 3 star), otherwise each man has his own.
  */
-export const VAT_BY_UNIT: Record<string, { model: string; emblem?: number }> = {
-  spartanHoplites: { model: 'hoplite', emblem: 0 },
-  hoplitePhalanx: { model: 'hoplite' },
+export const VAT_BY_UNIT: Record<string, { model: string; emblems?: number[] }> = {
+  // Age 0 (emblem row 0: 2 cowhide, 3 plain)
+  bronzeAgeSpearmen: { model: 'egyptSpear', emblems: [2, 2, 3] },
+  bronzeAgeArchers: { model: 'egyptArcher' },
+  // Age 1 (emblem row 1: 0 lambda, 1 octopus, 2 owl, 3 star)
   antiquitySpearmen: { model: 'hoplite' },
-  thebanSacredBand: { model: 'hoplite', emblem: 3 },
+  antiquityArchers: { model: 'greekArcher' },
+  antiquitySkirmishers: { model: 'peltast', emblems: [1, 2, 3] },
+  hoplitePhalanx: { model: 'hoplite' },
+  persianShieldArchers: { model: 'sparabara' },
+  spartanHoplites: { model: 'hoplite', emblems: [0] },
+  macedonianPhalanx: { model: 'sarissa', emblems: [3] },
+  thebanSacredBand: { model: 'sacredBand', emblems: [3] },
+  // Age 2 (emblem row 0: 0 thunderbolt, 1 wreath)
+  classicalSpearmen: { model: 'italicSpear', emblems: [1, 3] },
+  classicalArchers: { model: 'greekArcher' },
+  classicalSkirmishers: { model: 'velite', emblems: [3] },
+  romanLegionaries: { model: 'legionary', emblems: [0, 0, 1] },
+  hellenisticPhalanx: { model: 'sarissa', emblems: [3, 1] },
+  romanAuxiliaries: { model: 'auxArcher', emblems: [3] },
+  legioX: { model: 'legioX', emblems: [0] },
 };
 
 export function figurePlan(t: UnitType): FigurePlan {
@@ -259,7 +275,9 @@ export function figurePlan(t: UnitType): FigurePlan {
   if (vat && vatModel(vat.model)) {
     const b = basePlan(t);
     const v = VARIANT_BY_UNIT[t.id];
-    return { ...b, ...(v?.plan ?? {}), kind: `vat_${vat.model}`, mounted: false, vatEmblem: vat.emblem };
+    const plan: FigurePlan = { ...b, ...(v?.plan ?? {}), kind: `vat_${vat.model}`, mounted: false, vatEmblems: vat.emblems };
+    if (v?.legendary) plan.extras = [...(plan.extras ?? []), { kind: 'pennon', count: 1 }];
+    return plan;
   }
   const base = basePlan(t);
   const v = VARIANT_BY_UNIT[t.id];
