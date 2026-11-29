@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Side, UnitType } from '../core/types';
 import { merge, part } from './terrain3d';
+import { vatModel } from './vat';
 
 /**
  * Low-poly soldier models. Each kind is one merged geometry with baked vertex colours, in a
@@ -238,9 +239,28 @@ export interface FigurePlan {
   loose: number;
   /** Horses: the gait and fall animations (defaults by kind). */
   mounted?: boolean;
+  /** Baked models: a fixed shield emblem for the whole unit. */
+  vatEmblem?: number;
 }
 
+/**
+ * Troops drawn by a baked Blender model (Wave B test unit), when it has loaded; `emblem`
+ * fixes the shield design (0 lambda, 1 octopus, 2 owl, 3 star), otherwise each man has his own.
+ */
+export const VAT_BY_UNIT: Record<string, { model: string; emblem?: number }> = {
+  spartanHoplites: { model: 'hoplite', emblem: 0 },
+  hoplitePhalanx: { model: 'hoplite' },
+  antiquitySpearmen: { model: 'hoplite' },
+  thebanSacredBand: { model: 'hoplite', emblem: 3 },
+};
+
 export function figurePlan(t: UnitType): FigurePlan {
+  const vat = VAT_BY_UNIT[t.id];
+  if (vat && vatModel(vat.model)) {
+    const b = basePlan(t);
+    const v = VARIANT_BY_UNIT[t.id];
+    return { ...b, ...(v?.plan ?? {}), kind: `vat_${vat.model}`, mounted: false, vatEmblem: vat.emblem };
+  }
   const base = basePlan(t);
   const v = VARIANT_BY_UNIT[t.id];
   if (!v) return base;

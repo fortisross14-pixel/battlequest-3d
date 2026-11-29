@@ -3,6 +3,7 @@ import { Cohesion, type Side } from '../core/types';
 import type { RtState, RtUnit } from '../rt/types';
 import { figureGeometry, figurePlan, type FigureKind, type FigurePlan } from './models';
 import { CELL, type Ground } from './terrain3d';
+import { vatMesh, vatModel, type VatModel } from './vat';
 
 /** Figures are drawn a little larger than life so formations read from far away. */
 export const FIG_SCALE = 1.35;
@@ -20,6 +21,8 @@ interface Fig {
   z: number;
   heading: number;
   phase: number;
+  /** Walking this frame (baked models pick their clip from it). */
+  moving?: boolean;
   jx: number;
   jz: number;
   seed: number;
@@ -70,6 +73,8 @@ export class Armies {
   private meshes = new Map<string, THREE.InstancedMesh>();
   private units = new Map<string, UnitFigs>();
   private rnd = rand(12345);
+  /** Meshes drawn from baked models, by mesh key. */
+  private vats = new Map<string, VatModel>();
 
   constructor(
     state: RtState,
@@ -86,7 +91,9 @@ export class Armies {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     for (const [key, n] of counts) {
       const [kind, side] = key.split('-') as [FigureKind, Side];
-      const m = new THREE.InstancedMesh(figureGeometry(kind, side), mat, n);
+      const vat = kind.startsWith('vat_') ? vatModel(kind.slice(4)) : undefined;
+      const m = vat ? vatMesh(vat, side, n) : new THREE.InstancedMesh(figureGeometry(kind, side), mat, n);
+      if (vat) this.vats.set(key, vat);
       m.castShadow = true;
       m.frustumCulled = false;
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -120,7 +127,14 @@ export class Armies {
         });
       };
       const start = aliveCount(plan, u.strength);
+      const emblemOf = () => (plan.vatEmblem ?? Math.floor(this.rnd() * 4));
       for (let i = 0; i < plan.count; i++) mk(plan.kind, false, i < start ? i : -1);
+      if (this.vats.has(`${plan.kind}-${u.side}`)) {
+        const m = this.meshes.get(`${plan.kind}-${u.side}`)!;
+        const em = m.geometry.getAttribute('aEmblem') as THREE.InstancedBufferAttribute;
+        for (const f of figs) if (f.kind === plan.kind) em.setX(f.index, emblemOf());
+        em.needsUpdate = true;
+      }
       for (const e of plan.extras ?? []) for (let i = 0; i < e.count; i++) mk(e.kind, true, i);
       const uf: UnitFigs = { unitId: u.id, side: u.side, plan, figs, px: u.x, py: u.y, pa: u.angle };
       this.units.set(u.id, uf);
@@ -294,23 +308,34 @@ export class Armies {
           moved = d * k;
         }
         const v = moved / Math.max(dt, 1e-3);
+        f.moving = v > 0.25;
         const want = v > 0.25 && d > 0.08 ? Math.atan2(dz, dx) : routed ? f.heading : (t.face ?? a);
         f.heading += wrap(want - f.heading) * Math.min(1, dt * 7);
         f.phase += v * dt * (mounted ? 6 : 9) + dt * 0.5;
+      }
+      const vat = this.vats.get(f.key);
+      if (vat) {
+        // Baked clips: thrust in the front ranks of a melee, walk on the move, else idle.
+        const fr = mesh.geometry.getAttribute('aFrame') as THREE.InstancedBufferAttribute;
+        const front = u.engaged.length > 0 && Math.floor(f.slot / plan.files) <= 1;
+        const c = !f.alive ? vat.clips.idle! : front ? vat.clips.thrust! : f.moving ? vat.clips.walk! : vat.clips.idle!;
+        const t = !f.alive ? 0 : c === vat.clips.walk ? f.phase / (Math.PI * 2) : c === vat.clips.thrust ? time * 1.3 + f.seed : time * 0.4 + f.seed;
+        fr.setX(f.index, c.start + (Math.floor((t - Math.floor(t)) * c.frames) % c.frames));
+        fr.needsUpdate = true;
       }
       const cx = f.x / CELL;
       const cz = f.z / CELL;
       let y = this.ground.standY(cx, cz);
       tmpQ.setFromAxisAngle(UP, -f.heading);
       let s = FIG_SCALE;
-      if (f.alive) {
+      if (f.alive && !vat) {
         const bob = Math.abs(Math.sin(f.phase)) * (mounted ? 0.08 : 0.05);
         y += bob;
         if (u.engaged.length && !f.extra && Math.floor(f.slot / plan.files) <= 1) {
           tmpQ2.setFromAxisAngle(FWD_AXIS, -Math.max(0, Math.sin(time * 7 + f.seed * 30)) * 0.35);
           tmpQ.multiply(tmpQ2);
         }
-      } else {
+      } else if (!f.alive) {
         // Falls over, then lies in the grass.
         const k = Math.min(1, Math.max(0, (time - f.deadAt) / 0.5));
         const fall = k * k * (Math.PI / 2) * 0.95;

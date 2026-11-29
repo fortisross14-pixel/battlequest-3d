@@ -1,6 +1,7 @@
 import { LocalSaveStore } from './meta/saveStore';
 import { View3D } from './render3d/view3d';
 import { App } from './ui/app';
+import { preloadVat } from './render3d/vat';
 import type { Conditions } from './rt/conditions';
 import { BATTLE_BY_ID } from './content/campaign/battles';
 
@@ -11,7 +12,9 @@ import { BATTLE_BY_ID } from './content/campaign/battles';
  * - seed: RNG seed for that battle
  * - weather, time: force the conditions (clear|overcast|rain|fog, dawn|morning|noon|afternoon|dusk)
  */
-function start(): void {
+async function start(): Promise<void> {
+  // Baked soldier models (Blender): battles use them once loaded, code-built figures before.
+  await preloadVat();
   const host = document.getElementById('app');
   if (!host) throw new Error('#app missing');
   const view = new View3D(host);
@@ -33,4 +36,4 @@ function start(): void {
   if (import.meta.env.DEV) (window as unknown as { __bq: unknown }).__bq = { app, view, battles: BATTLE_BY_ID };
 }
 
-start();
+void start();
