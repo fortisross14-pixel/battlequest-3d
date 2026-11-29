@@ -3,8 +3,8 @@ import { el } from '../hud';
 import { button, shell, type AppApi } from './common';
 
 /**
- * Settings (Wave C): sound, motion, the opening story, and Reset progress, which asks you
- * to type RESET first (it is not on the main menu any more).
+ * Settings: sound, motion, and Reset progress (one button, then a confirmation; it is not on
+ * the main menu).
  */
 const MOTION_KEY = 'battlequest3d.reduceMotion';
 
@@ -33,18 +33,25 @@ function toggle(label: string, line: string, on: boolean, set: (v: boolean) => v
 }
 
 export function settingsScreen(app: AppApi): HTMLElement {
+  // Reset progress: one button, then a clear confirmation (owner 2026-11-29).
   const danger = el('section', { class: 'st-card danger' });
-  const input = el('input', { type: 'text', placeholder: 'Type RESET', 'aria-label': 'Type RESET to confirm', autocomplete: 'off' }) as HTMLInputElement;
-  const reset = button('Delete all progress', () => {
-    if (input.value.trim().toUpperCase() !== 'RESET') return;
-    app.reset();
+  const ask = el('div', { class: 'st-confirm hidden' });
+  const resetBtn = button('Reset progress…', () => {
+    ask.classList.remove('hidden');
+    resetBtn.classList.add('hidden');
   }, 'btn danger');
-  reset.disabled = true;
-  input.oninput = () => (reset.disabled = input.value.trim().toUpperCase() !== 'RESET');
+  ask.append(
+    el('p', {}, el('b', {}, 'Delete everything and start again?'), ' Every battle, star, troop, general and coin on this device goes. This cannot be undone.'),
+    button('Cancel', () => {
+      ask.classList.add('hidden');
+      resetBtn.classList.remove('hidden');
+    }, 'btn'),
+    button('Yes, delete my progress', () => app.reset(), 'btn danger'),
+  );
   danger.append(
     el('h2', {}, 'Reset progress'),
-    el('p', {}, 'Deletes every battle, star, troop, general and coin on this device. This cannot be undone.'),
-    el('div', { class: 'st-confirm' }, input, reset),
+    el('div', { class: 'st-row' }, el('div', {}, el('b', {}, 'Start the campaign from the beginning'), el('small', {}, 'Your progress on this device is deleted.')), resetBtn),
+    ask,
   );
   const body = el(
     'div',
@@ -65,12 +72,6 @@ export function settingsScreen(app: AppApi): HTMLElement {
         }
         applyMotionPref();
       }),
-    ),
-    el(
-      'section',
-      { class: 'st-card' },
-      el('h2', {}, 'The chronicle'),
-      el('div', { class: 'st-row' }, el('div', {}, el('b', {}, 'The story'), el('small', {}, 'Watch the opening story again.')), button('Play', () => app.story(), 'btn')),
     ),
     danger,
   );

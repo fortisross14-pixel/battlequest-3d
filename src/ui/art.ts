@@ -28,3 +28,16 @@ export function portraitSet(ids: string[]): string[] {
 export function troopSet(ids: string[]): string[] {
   return ids.map((id) => TROOP_ART[id]).filter((u): u is string => !!u);
 }
+
+// ---------- Presentation art (owner, Wave D) ----------
+const PRESENTATION = byId(import.meta.glob('../assets/presentation/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>);
+
+/** The age's illustration (ages 0–5), if there is one. */
+export function ageArt(age: number): string | undefined {
+  return PRESENTATION[`age-${age}`];
+}
+
+export type CeremonyArt = 'victory' | 'defeat' | 'age-complete' | 'new-age' | 'menu-hero' | 'logo';
+export function presentationArt(name: CeremonyArt): string | undefined {
+  return PRESENTATION[name];
+}

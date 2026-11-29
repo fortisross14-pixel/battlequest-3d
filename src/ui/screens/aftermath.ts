@@ -1,4 +1,5 @@
 import { BATTLE_SIDES } from '../../content/campaign/sides';
+import { BATTLE_HISTORY } from '../../content/campaign/history';
 import { AGES, BATTLE_BY_ID } from '../../content/campaign/battles';
 import { RT } from '../../rt/config';
 import type { CampaignBattle } from '../../content/campaign/types';
@@ -11,11 +12,12 @@ import type { BattleExtras } from '../../ui3d/battleScreen';
 import { sound } from '../../ui3d/sound';
 import recruitPack from '../../assets/packs/pack-recruit-640.webp';
 import veteranPack from '../../assets/packs/pack-veteran-640.webp';
-import { generalArt, troopArt } from '../art';
+import { generalArt, presentationArt, troopArt } from '../art';
 import type { BattleSummary, UnitSummary } from '../combatLog';
 import { el } from '../hud';
 import { button, type AppApi } from './common';
 import { starGoals } from './briefing';
+import { ageCeremony } from './ceremony';
 import { generalCard, unitCard } from './ucard';
 
 /**
@@ -121,7 +123,12 @@ function heroStep(app: AppApi, i: AftermathInput, next: () => void): HTMLElement
   const root = el(
     'div',
     { class: `am am-hero ${won ? 'won' : 'lost'}` },
-    el('div', { class: 'am-bg', style: pic ? `background-image:url(${pic})` : '' }),
+    // The owner's Victory or Defeat painting behind the frame; the field itself in the frame.
+    (() => {
+      const art = presentationArt(won ? 'victory' : 'defeat');
+      const bgUrl = art ?? pic;
+      return el('div', { class: `am-bg ${art ? 'art' : ''}`, style: bgUrl ? `background-image:url(${bgUrl})` : '' });
+    })(),
     el(
       'div',
       { class: 'am-frame' },
@@ -231,6 +238,9 @@ function statsStep(i: AftermathInput, next: () => void): HTMLElement {
           )
         : '',
       s.turningPoint ? el('p', { class: 'am-turning' }, el('b', {}, 'Turning point: '), s.turningPoint) : '',
+      BATTLE_HISTORY[i.b.id]
+        ? el('div', { class: 'am-history' }, el('b', {}, 'In history: '), BATTLE_HISTORY[i.b.id]!.outcome, el('small', {}, ` ${BATTLE_HISTORY[i.b.id]!.aftermath}`))
+        : '',
       el(
         'div',
         { class: 'am-cols' },
@@ -337,7 +347,8 @@ function rewardsStep(app: AppApi, i: AftermathInput): HTMLElement {
     { class: 'am-actions' },
     button('Retry', i.retry, 'btn'),
     ...(upgrade ? [button('Upgrade troops', () => app.roster('troops'), 'btn')] : []),
-    button(continueLabel, () => app.afterBattle(i.b, i.unlocks), 'btn primary big'),
+    // A win that completed an age plays the age ceremony first.
+    button(i.r.ageGrant ? 'Continue: an age is complete ›' : continueLabel, () => (i.r.ageGrant ? app.show(ageCeremony(app, i.r.ageGrant)) : app.afterBattle(i.b, i.unlocks)), 'btn primary big'),
   );
   const root = el(
     'div',

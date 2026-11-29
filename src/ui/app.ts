@@ -25,11 +25,10 @@ import type { RtState } from '../rt/types';
 import { BattleScreen, type BattleExtras, type BattleScreenOpts } from '../ui3d/battleScreen';
 import { aftermathScreen } from './screens/aftermath';
 import { applyMotionPref, settingsScreen } from './screens/settings';
+import { chronicleScreen, type ChronicleTab } from './screens/chronicle';
 import { starGoals } from './screens/briefing';
-import { showStory } from '../ui3d/story';
 import { AGE_BY_ID } from '../content/campaign/ages';
 
-const STORY_KEY = 'battlequest3d.storySeen';
 import { rtSummary } from '../ui3d/summary';
 import { el } from './hud';
 import {
@@ -135,6 +134,10 @@ export class App implements AppApi {
     this.go('shop', () => shopScreen(this));
   }
 
+  chronicle(tab?: string): void {
+    this.go('chronicle', () => chronicleScreen(this, (tab as ChronicleTab) ?? 'battles'));
+  }
+
   settings(): void {
     this.go('settings', () => settingsScreen(this));
   }
@@ -231,30 +234,9 @@ export class App implements AppApi {
     this.battle = new BattleScreen(this.view, opts);
   }
 
-  /** The opening story; afterwards the menu. */
-  story(): void {
-    this.endBattleUi();
-    this.screenHost.classList.add('hidden');
-    showStory(() => {
-      try {
-        localStorage.setItem(STORY_KEY, '1');
-      } catch {
-        /* storage may be blocked */
-      }
-      this.menu();
-    });
-  }
-
-  /** First launch: the story before the menu. */
+  /** The game opens on the main menu (the story screens were removed, owner 2026-11-29). */
   start(): void {
-    let seen: boolean;
-    try {
-      seen = localStorage.getItem(STORY_KEY) === '1';
-    } catch {
-      seen = true;
-    }
-    if (seen) this.menu();
-    else this.story();
+    this.menu();
   }
 
   /** A quick skirmish on a test map (no rewards): you are blue, the AI is red. */

@@ -23,10 +23,10 @@ export interface AppApi {
   shop(): void;
   roster(tab?: 'troops' | 'generals'): void;
   sandbox(): void;
-  /** The opening story (BattleQuest 3D). */
-  story(): void;
+  /** The Chronicle: battles, commanders, armies, the ages and your campaign. */
+  chronicle(tab?: string): void;
   reset(): void;
-  /** Settings (sound, motion, story, reset). */
+  /** Settings (sound, motion, reset). */
   settings(): void;
 }
 

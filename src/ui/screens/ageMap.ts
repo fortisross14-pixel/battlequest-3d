@@ -1,3 +1,4 @@
+import { ageArt } from '../art';
 import { AGE_BY_ID, BATTLE_BY_ID } from '../../content/campaign/battles';
 import { campaignsOfAge, type Campaign } from '../../content/campaign/campaigns';
 import type { CampaignBattle } from '../../content/campaign/types';
@@ -138,6 +139,7 @@ export function ageMapScreen(app: AppApi, ageId: number, unlocks?: Unlocks): HTM
   const screen = shell(app, title, () => app.back(), chips, blurb, viewport, toast);
   screen.querySelector('.screen-body')?.classList.add('map-body');
   screen.dataset.age = String(ageId);
+  if (ageArt(ageId)) screen.style.setProperty('--age-art', `url(${ageArt(ageId)})`);
   // The age emblem in the header.
   const emblem = el('span', { class: 'head-emblem', 'aria-hidden': 'true' });
   emblem.innerHTML = emblemSvg(age.emblem);

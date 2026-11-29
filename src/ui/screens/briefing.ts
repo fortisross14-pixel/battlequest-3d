@@ -10,10 +10,11 @@ import { RARITY_RANK } from '../../meta/cards';
 import { rankForXp } from '../../meta/profile';
 import { el } from '../hud';
 import { RT_TUNING } from '../../content/campaign/rtBalance';
-import { generalArt, troopArt } from '../art';
+import { ageArt, generalArt, troopArt } from '../art';
 import { turnsToClock } from '../clockText';
 import { button, shell, type AppApi } from './common';
 import { emptyCard, generalByName, generalCard, unitCard } from './ucard';
+import { historySection } from './chronicle';
 import { applyPreset, deletePreset, MAX_PRESETS, savePreset } from '../../meta/presets';
 import { icon } from '../../ui3d/icons3d';
 import { ARCHETYPES } from '../../content/units';
@@ -175,6 +176,9 @@ function backgroundStep(app: AppApi, b: CampaignBattle, next: () => void): HTMLE
     ...hook.map((l, i) => el('p', { style: `--i:${i}` }, l)),
     el('p', { class: 'bf-task', style: `--i:${hook.length}` }, el('b', {}, 'Your task: '), b.problem),
   );
+  // History (Wave D): optional, folded; what happened stays sealed until you have fought it.
+  const hist = historySection(b, (p.battles[b.id]?.plays ?? 0) > 0);
+  const histBox = hist ? el('details', { class: 'bf-history' }, el('summary', {}, 'The history behind this battle'), hist) : '';
   const go = button('Choose your army ›', next, 'btn primary big bf-next');
   return el(
     'section',
@@ -182,6 +186,7 @@ function backgroundStep(app: AppApi, b: CampaignBattle, next: () => void): HTMLE
     banner,
     el('div', { class: 'bf-row' }, versus, starRow(b, earned)),
     story,
+    histBox,
     el('div', { class: 'bf-actions' }, go),
   );
 }
@@ -453,6 +458,7 @@ export function briefingScreen(app: AppApi, b: CampaignBattle, step: 1 | 2 = 1):
   const screen = shell(app, b.name, () => app.back(), tabs, body);
   screen.classList.add('briefing-screen');
   screen.dataset.age = String(b.age);
+  if (ageArt(b.age)) screen.style.setProperty('--age-art', `url(${ageArt(b.age)})`);
   const tab = (n: 1 | 2, label: string) => {
     const t = button('', () => show(n), 'bf-tab');
     t.append(el('span', { class: 'n' }, String(n)), el('span', {}, label));
